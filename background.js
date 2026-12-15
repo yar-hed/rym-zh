@@ -43,9 +43,9 @@ function parseExtra(p) {
   try { return JSON.parse(p.extra); } catch (e) { throw new Error("“额外请求参数”不是合法的 JSON"); }
 }
 
-async function getActiveProfile() {
-  var st = await chrome.storage.local.get({ profiles: [], activeProfile: "offline" });
-  return st.profiles.find(function (x) { return x.id === st.activeProfile; }) || null;
+async function getProfile(id) {
+  var st = await chrome.storage.local.get({ profiles: [] });
+  return st.profiles.find(function (x) { return x.id === id; }) || null;
 }
 
 async function chat(p, texts, kind) {
@@ -102,7 +102,7 @@ chrome.runtime.onMessage.addListener(function (msg, sender, reply) {
   if (!msg) return;
   var job = null;
   if (msg.type === "rymzh-llm") {
-    job = getActiveProfile().then(function (p) { return chat(p, msg.texts, msg.kind); });
+    job = getProfile(msg.profileId).then(function (p) { return chat(p, msg.texts, msg.kind); });
   } else if (msg.type === "rymzh-llm-test") {
     var t0 = Date.now();
     job = chat(msg.profile, ["Rate Your Music is a collaborative music database where fans rate and review albums."], "para")

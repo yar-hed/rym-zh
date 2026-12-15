@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var DEFAULTS = { enabled: true, genres: true, descriptors: true };
+  var DEFAULTS = { enabled: true, basics: true };
   var settings = Object.assign({}, DEFAULTS);
 
   // 永不翻译的区域：用户写的文字、输入框、代码
@@ -149,11 +149,11 @@
 
   function contextOf(el) {
     if (!el || el.closest(HARD_SKIP)) return null;
-    if (el.closest(GENRE_LINK)) return settings.genres ? "genre" : null;
+    if (el.closest(GENRE_LINK)) return settings.basics ? "genre" : null;
     if (el.closest(NAME_LINKS)) return "link";
-    if (el.closest(DESC_CTX)) return settings.descriptors ? "desc" : null;
-    if (el.closest(GENRE_CTX)) return settings.genres ? "genre" : null;
-    if (isGenrePage && el.closest("h1, .ui_breadcrumb")) return settings.genres ? "genre" : null;
+    if (el.closest(DESC_CTX)) return settings.basics ? "desc" : null;
+    if (el.closest(GENRE_CTX)) return settings.basics ? "genre" : null;
+    if (isGenrePage && el.closest("h1, .ui_breadcrumb")) return settings.basics ? "genre" : null;
     return "ui";
   }
 

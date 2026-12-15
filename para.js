@@ -12,8 +12,12 @@
   try { displayNames = new Intl.DisplayNames(["zh-CN"], { type: "language" }); } catch (e) {}
   function langName(l) { return LANG_NAME[l] || (displayNames && displayNames.of(l)) || l; }
 
+  // 评论（乐评、留言）所在的区域；其他正文（流派介绍、艺人简介、片单说明）算“介绍”
+  var REVIEW_SEL = "[class*='review'], [class*='comment'], .msg_body";
   var settings = { enabled: true, paragraphs: true, titles: true };
-  var useLLM = false, llmLimit = 1;
+  // 翻译引擎：值为配置对象，null 表示 Chrome 离线模型（介绍、评论、歌名目前共用同一个引擎）
+  var engines = { intro: null, review: null };
+  function isLLM(use) { return !!engines[use]; }
   var status = "checking";      // 给弹窗看的状态
   var langStatus = {};          // Chrome 离线模型：语言 -> availability
 
@@ -37,9 +41,9 @@
   }
 
   // ============ 大模型（后台 background.js） ============
-  function llm(texts, kind) {
+  function llm(texts, kind, profileId) {
     return new Promise(function (resolve, reject) {
-      chrome.runtime.sendMessage({ type: "rymzh-llm", texts: texts, kind: kind }, function (res) {
+      chrome.runtime.sendMessage({ type: "rymzh-llm", texts: texts, kind: kind, profileId: profileId }, function (res) {
         if (chrome.runtime.lastError) return reject(new Error(chrome.runtime.lastError.message));
         res && res.ok ? resolve(res.data) : reject(new Error(res ? res.data : "无响应"));
       });
@@ -47,17 +51,17 @@
   }
 
   // 把很多段文字分批送去翻译，每批不超过约 4000 字符
-  async function llmMany(texts, kind) {
+  async function llmMany(texts, kind, profileId) {
     var out = new Array(texts.length), batch = [], idx = [], size = 0;
     async function flush() {
       if (!batch.length) return;
       var b = batch, ix = idx; batch = []; idx = []; size = 0;
       var res;
-      try { res = await llm(b, kind); }
+      try { res = await llm(b, kind, profileId); }
       catch (err) {
         if (b.length === 1) throw err;
         res = [];
-        for (var t of b) res.push((await llm([t], kind))[0]); // 条数对不上时逐条重试
+        for (var t of b) res.push((await llm([t], kind, profileId))[0]); // 条数对不上时逐条重试
       }
       res.forEach(function (r, i) { out[ix[i]] = r; });
     }
@@ -87,8 +91,8 @@
   }
 
   // 统一入口：texts -> 译文数组（失败的为 null）
-  async function translateMany(texts, kind, srcs) {
-    if (useLLM) return llmMany(texts, kind);
+  async function translateMany(texts, kind, srcs, use) {
+    if (isLLM(use)) return llmMany(texts, kind, engines[use].id);
     var out = [];
     for (var i = 0; i < texts.length; i++) {
       var src = (srcs && srcs[i]) || "en";
@@ -98,19 +102,22 @@
     return out;
   }
 
-  // 任务池：大模型并发 3 个，离线模型一次一个
-  var running = 0, jobs = [];
-  function enqueue(fn) {
-    jobs.push(fn); pump();
+  // 任务池：每个引擎一个队列，按该配置的“同时请求数”并发；离线模型一次一个
+  var pools = {};
+  function enqueue(use, fn) {
+    var eng = engines[use];
+    var key = eng ? eng.id : "offline";
+    var pool = pools[key] || (pools[key] = { running: 0, jobs: [], limit: eng ? (eng.concurrency || 1) : 1 });
+    pool.jobs.push(fn); pump(pool);
   }
-  function pump() {
-    var limit = useLLM ? llmLimit : 1;
-    while (running < limit && jobs.length) {
-      var fn = jobs.shift(); running++;
+  function pump(pool) {
+    while (pool.running < pool.limit && pool.jobs.length) {
+      var fn = pool.jobs.shift(); pool.running++;
       Promise.resolve().then(fn).catch(function (e) { console.warn("[RYM 汉化]", e); })
-        .then(function () { running--; pump(); });
+        .then(function () { pool.running--; pump(pool); });
     }
   }
+  function engineReady(use) { return isLLM(use) || langStatus.en === "available"; }
 
   // ============ 样式和"下载模型"按钮 ============
   function addStyle() {
@@ -152,6 +159,7 @@
       fabLangs = fabLangs.filter(function (l) { return langStatus[l] !== "available"; });
       startAll();
       if (started.t) watchTitles(document.body); // 之前因模型没下载而跳过的标题重新处理
+      if (started.p) watchBlocks(document.body);
       if (failed.length) setButton("部分翻译模型下载失败，点此重试（" + failed.join("；") + "）", false);
       else removeButton();
     });
@@ -240,8 +248,10 @@
 
   function translateBlock(block) {
     if (block.dataset.rymzh) return;
+    var use = block.closest(REVIEW_SEL) ? "review" : "intro";
+    if (!settings.paragraphs || !engineReady(use)) return;
     block.dataset.rymzh = "pending";
-    enqueue(async function () {
+    enqueue(use, async function () {
       if (!block.isConnected) return;
       if (!worthTranslating(block.textContent)) { block.dataset.rymzh = "skip"; return; }
       var orig = block.cloneNode(true);
@@ -250,7 +260,7 @@
       block.style.opacity = "0.6";
       try {
         var texts = groups.map(groupText);
-        var out = await translateMany(texts, "para");
+        var out = await translateMany(texts, "para", null, use);
         groups.forEach(function (nodes, i) {
           if (!out[i] || !nodes[0].parentNode) return;
           var anchors = groupAnchors(nodes);
@@ -259,7 +269,7 @@
           nodes.forEach(function (n) { if (n.parentNode) n.parentNode.removeChild(n); });
         });
         block.dataset.rymzh = "done";
-        addToggle(block, orig, block.cloneNode(true), useLLM ? "AI 翻译" : "机器翻译");
+        addToggle(block, orig, block.cloneNode(true), isLLM(use) ? "AI 翻译" : "机器翻译");
       } catch (err) {
         block.replaceChildren.apply(block, Array.from(orig.childNodes));
         block.dataset.rymzh = "error";
@@ -330,7 +340,7 @@
   function flushTitles() {
     var items = pendingTitles; pendingTitles = [];
     if (!items.length) return;
-    enqueue(async function () {
+    enqueue("intro", async function () {
       // 先用缓存
       var todo = items.filter(function (it) {
         var c = titleCache[it.text];
@@ -339,7 +349,7 @@
       });
       if (!todo.length) return;
       var srcs = [];
-      if (!useLLM) {
+      if (!isLLM("intro")) {
         for (var it of todo) {
           var src = it.lang;
           if (src === "latin") {
@@ -359,7 +369,7 @@
       }
       var uniq = [], pos = {};
       todo.forEach(function (it) { if (pos[it.text] === undefined) { pos[it.text] = uniq.length; uniq.push(it.text); } });
-      var out = await translateMany(uniq, "title", useLLM ? null : uniq.map(function (t) { return srcs[todo.findIndex(function (x) { return x.text === t; })]; }));
+      var out = await translateMany(uniq, "title", isLLM("intro") ? null : uniq.map(function (t) { return srcs[todo.findIndex(function (x) { return x.text === t; })]; }), "intro");
       todo.forEach(function (it) {
         var zh = out[pos[it.text]];
         if (zh != null) { titleCache[it.text] = zh; putSub(it.el, zh, it.text); }
@@ -385,7 +395,8 @@
   // ============ 启动 ============
   var started = { p: false, t: false };
   function startAll() {
-    if (settings.paragraphs && !started.p && (useLLM || langStatus.en === "available")) {
+    var wantP = settings.paragraphs && (engineReady("intro") || engineReady("review"));
+    if (wantP && !started.p) {
       started.p = true; startParagraphs();
     }
     if (settings.titles && !started.t) {
@@ -403,7 +414,7 @@
   }).observe(document.documentElement, { childList: true, subtree: true });
 
   chrome.runtime.onMessage.addListener(function (msg, sender, reply) {
-    if (msg && msg.type === "rymzh-para-status") reply({ status: status, langs: langStatus, llm: useLLM, settings: settings });
+    if (msg && msg.type === "rymzh-para-status") reply({ status: status, langs: langStatus, settings: settings });
   });
 
   chrome.storage.sync.get({ enabled: true, paragraphs: true, titles: true }, function (s) {
@@ -411,28 +422,33 @@
     chrome.storage.local.get({ profiles: [], activeProfile: "offline" }, async function (l) {
       if (!s.enabled || (!s.paragraphs && !s.titles)) { status = "off"; return; }
       addStyle();
-      var prof = l.profiles.find(function (x) { return x.id === l.activeProfile; });
-      useLLM = !!prof;
-      llmLimit = prof ? (prof.concurrency || 1) : 1; // 免费版常限制一次只能一个请求
-      if (useLLM) { status = "llm"; startAll(); return; }
+      var find = function (id) { return l.profiles.find(function (x) { return x.id === id; }) || null; };
+      engines.intro = engines.review = find(l.activeProfile);
 
-      // 没有 API key：用 Chrome 离线模型
-      var langs = ["en", "ja", "ko"];
-      for (var lg of langs) {
-        try { langStatus[lg] = await call("availability", null, lg); } catch (e) { langStatus[lg] = "unsupported"; }
-        if (langStatus[lg] === "available") {
-          try { await call("create", null, lg); } catch (e) { langStatus[lg] = "downloadable"; }
+      // 有用途要用 Chrome 离线模型时，检查模型状态
+      var needOffline = (s.paragraphs || s.titles) && !engines.intro;
+      if (needOffline) {
+        for (var lg of ["en", "ja", "ko"]) {
+          try { langStatus[lg] = await call("availability", null, lg); } catch (e) { langStatus[lg] = "unsupported"; }
+          if (langStatus[lg] === "available") {
+            try { await call("create", null, lg); } catch (e) { langStatus[lg] = "downloadable"; }
+          }
         }
       }
-      status = langStatus.en;
+      status = needOffline ? langStatus.en : "llm";
       startAll();
+      if (!needOffline) return;
       // 页面上有需要翻译的内容、且模型还没下载时，在右下角给一个下载按钮
       var titles = Array.from(document.querySelectorAll(TITLE_SEL)).map(titleText);
       fabLangs = Object.keys(langStatus).filter(function (lg) {
         if (langStatus[lg] !== "downloadable" && langStatus[lg] !== "downloading") return false;
-        if (lg === "en") return (s.paragraphs && !!document.querySelector(BLOCK_SEL)) ||
-          (s.titles && titles.some(function (t) { return titleLang(t) === "latin"; }));
-        return s.titles && titles.some(function (t) { return titleLang(t) === lg; });
+        var blocks = Array.from(document.querySelectorAll(BLOCK_SEL));
+        var titlesOffline = s.titles && !engines.intro;
+        if (lg === "en") {
+          return (s.paragraphs && blocks.length > 0) ||
+            (titlesOffline && titles.some(function (t) { return titleLang(t) === "latin"; }));
+        }
+        return titlesOffline && titles.some(function (t) { return titleLang(t) === lg; });
       });
       if (fabLangs.length) {
         setButton("点此下载离线翻译模型（" + fabLangs.map(langName).join("、") +

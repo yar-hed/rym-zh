@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "RYM 简体中文汉化",
-  "version": "1.3.2",
+  "version": "1.4.0",
   "description": "把 Rate Your Music (rateyourmusic.com) 的界面翻译成简体中文；可用大模型或 Chrome 离线模型翻译评论正文，并给外文歌名补上中文。",
   "icons": {
     "16": "icons/icon16.png",
