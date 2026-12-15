@@ -55,7 +55,7 @@
     <div class="card" style="margin-top:16px">
       <b>正在使用</b>
       <div id="activeName" style="margin-top:4px"></div>
-      <div class="hint">在左侧选中一个配置后点“设为当前”。选“Chrome 离线模型”则不调用任何在线服务。</div>
+      <div class="hint">在左侧选中一个配置后点“设为当前”。“Chrome 离线模型”不调用任何在线服务；“浏览器翻译”把正文交给浏览器或翻译插件。</div>
     </div>
   </aside>
 
@@ -64,6 +64,13 @@
       <h1>Chrome 离线模型</h1>
       <p class="muted">使用 Chrome 自带的离线翻译模型（需电脑版 Chrome 138 以上）。免费、文字不离开本机，但效果不如大模型。首次使用时在 RYM 页面右下角点按钮下载模型。</p>
       <div class="bar"><button class="primary" id="useOffline">设为当前</button></div>
+    </div>
+
+    <div class="card" id="browserCard" style="display:none">
+      <h1>浏览器翻译</h1>
+      <p class="muted">插件只负责内置词典部分（界面、流派名、描述词），介绍和评论交给浏览器自带的“翻译此页”（Chrome / Edge），或沉浸式翻译这类翻译插件。</p>
+      <p class="muted">插件会把专辑名、艺人名、歌名、用户名等标记为“不翻译”，这些翻译工具都会跳过它们，保持原文。开启“外文歌名、专辑名后补中文”时，用 Chrome“翻译此页”翻译后，标题后面会出现中文。</p>
+      <div class="bar"><button class="primary" id="useBrowser">设为当前</button></div>
     </div>
 
     <div id="editor">

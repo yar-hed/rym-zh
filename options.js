@@ -38,6 +38,7 @@ function persist(cb) { chrome.storage.local.set({ profiles: state.profiles, acti
 
 function activeLabel() {
   if (state.activeProfile === "offline") return "Chrome 离线模型";
+  if (state.activeProfile === "browser") return "浏览器翻译";
   var p = state.profiles.find(function (x) { return x.id === state.activeProfile; });
   return p ? p.name + (p.model ? "（" + p.model + "）" : "") : "Chrome 离线模型";
 }
@@ -45,7 +46,8 @@ function activeLabel() {
 function renderList() {
   var ul = $("plist");
   ul.innerHTML = "";
-  var items = [{ id: "offline", name: "Chrome 离线模型", note: "免费 · 不出本机" }].concat(state.profiles);
+  var items = [{ id: "offline", name: "Chrome 离线模型", note: "免费 · 不出本机" },
+               { id: "browser", name: "浏览器翻译", note: "交给“翻译此页”或翻译插件" }].concat(state.profiles);
   items.forEach(function (p) {
     var li = document.createElement("li");
     if (p.id === selected) li.className = "sel";
@@ -88,7 +90,7 @@ function fill(p) {
 
 function readForm() {
   return {
-    id: selected && selected !== "offline" && selected !== "new" ? selected : uid(),
+    id: selected && selected !== "offline" && selected !== "browser" && selected !== "new" ? selected : uid(),
     name: $("f_name").value.trim(),
     note: $("f_note").value.trim(),
     site: $("f_site").value.trim(),
@@ -109,9 +111,11 @@ function readForm() {
 function select(id) {
   selected = id;
   setMsg("");
+  var fixed = id === "offline" || id === "browser";
   $("offlineCard").style.display = id === "offline" ? "block" : "none";
-  $("editor").style.display = id === "offline" ? "none" : "block";
-  if (id !== "offline") {
+  $("browserCard").style.display = id === "browser" ? "block" : "none";
+  $("editor").style.display = fixed ? "none" : "block";
+  if (!fixed) {
     var p = state.profiles.find(function (x) { return x.id === id; });
     $("editorTitle").textContent = p ? "编辑配置" : "新建配置";
     $("delBtn").style.display = p ? "" : "none";
@@ -188,6 +192,10 @@ $("useOffline").addEventListener("click", function () {
   state.activeProfile = "offline";
   persist(function () { renderList(); });
 });
+$("useBrowser").addEventListener("click", function () {
+  state.activeProfile = "browser";
+  persist(function () { renderList(); });
+});
 $("delBtn").addEventListener("click", function () {
   var i = state.profiles.findIndex(function (x) { return x.id === selected; });
   if (i < 0) return;
@@ -244,6 +252,7 @@ $("f_format").addEventListener("change", function () {
 
 load(function () {
   var start = state.activeProfile !== "offline" ? state.activeProfile : (state.profiles[0] ? state.profiles[0].id : "new");
+  if (start === "browser") start = "browser";
   if (location.hash === "#new") start = "new";
   select(start);
 });

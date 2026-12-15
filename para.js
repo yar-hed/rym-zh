@@ -392,6 +392,51 @@
     list.forEach(annotateTitle);
   }
 
+  // ============ 浏览器翻译模式 ============
+  // 插件不翻正文；把专名标成“不翻译”，交给 Chrome/Edge 的“翻译此页”或沉浸式翻译等插件。
+  var NAME_SEL = "a[href*='/release/'], a[href*='/artist/'], a[href*='/song/'], a[href*='/list/'], a[href*='/~'], " +
+    "a[href*='/label/'], a[href*='/film/'], a.album, a.artist, a.song, a.user, .ui_name_locale, .header_profile_link";
+  var browserMode = false;
+  function markNames(root) {
+    if (!root.querySelectorAll) return;
+    var list = Array.from(root.querySelectorAll(NAME_SEL));
+    if (root.matches && root.matches(NAME_SEL)) list.push(root);
+    list.forEach(function (el) {
+      if (el.getAttribute("translate") === "no") return;
+      el.setAttribute("translate", "no");
+      el.classList.add("notranslate");
+    });
+  }
+  // 标题后面放一份可翻译的副本，平时隐藏；Chrome 翻译整页后才显示，效果就是“原文（中文）”
+  function addCopies(root) {
+    if (!settings.titles || !root.querySelectorAll) return;
+    var list = Array.from(root.querySelectorAll(TITLE_SEL));
+    if (root.matches && root.matches(TITLE_SEL)) list.push(root);
+    list.forEach(function (el) {
+      if (el.dataset.rymzhSub || el.closest(BLOCK_SEL)) return;
+      if (el.matches(".tracklist_title") && el.querySelector("a")) return;
+      var text = titleText(el);
+      if (!titleLang(text)) return;
+      if (typeof RYM_UI !== "undefined" && Object.prototype.hasOwnProperty.call(RYM_UI, text)) return;
+      el.dataset.rymzhSub = "1";
+      var copy = document.createElement("span");
+      copy.className = "rymzh-bsub";
+      copy.textContent = text;
+      el.after(copy);
+    });
+  }
+  function startBrowserMode() {
+    browserMode = true;
+    var st = document.createElement("style");
+    st.textContent =
+      ".rymzh-bsub{display:none;opacity:.75;font-size:.9em;margin-left:2px}" +
+      ".rymzh-bsub::before{content:'（'}.rymzh-bsub::after{content:'）'}" +
+      "html.translated-ltr .rymzh-bsub,html.translated-rtl .rymzh-bsub{display:inline}";
+    document.documentElement.appendChild(st);
+    markNames(document.body);
+    addCopies(document.body);
+  }
+
   // ============ 启动 ============
   var started = { p: false, t: false };
   function startAll() {
@@ -406,7 +451,8 @@
   new MutationObserver(function (muts) {
     muts.forEach(function (m) {
       m.addedNodes.forEach(function (n) {
-        if (n.nodeType !== 1 || (n.classList && (n.classList.contains("rymzh-sub") || n.classList.contains("rymzh-toggle")))) return;
+        if (n.nodeType !== 1 || (n.classList && (n.classList.contains("rymzh-sub") || n.classList.contains("rymzh-toggle") || n.classList.contains("rymzh-bsub")))) return;
+        if (browserMode) { markNames(n); addCopies(n); return; }
         if (started.p) watchBlocks(n);
         if (started.t) watchTitles(n);
       });
@@ -420,6 +466,7 @@
   chrome.storage.sync.get({ enabled: true, paragraphs: true, titles: true }, function (s) {
     settings = s;
     chrome.storage.local.get({ profiles: [], activeProfile: "offline" }, async function (l) {
+      if (s.enabled && l.activeProfile === "browser") { status = "browser"; startBrowserMode(); return; }
       if (!s.enabled || (!s.paragraphs && !s.titles)) { status = "off"; return; }
       addStyle();
       var find = function (id) { return l.profiles.find(function (x) { return x.id === id; }) || null; };
