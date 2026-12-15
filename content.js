@@ -1,6 +1,10 @@
 // RYM 简体中文汉化 —— 内容脚本
 (function () {
   "use strict";
+  // RYM 链接有相对路径（/release/...）和完整网址两种写法
+  function hrefSel(paths) {
+    return paths.map(function (p) { return "a[href^='/" + p + "'], a[href*='rateyourmusic.com/" + p + "']"; }).join(", ");
+  }
 
   var DEFAULTS = { enabled: true, basics: true };
   var settings = Object.assign({}, DEFAULTS);
@@ -24,9 +28,8 @@
 
   // 指向专辑 / 艺人 / 片单 / 用户 / 厂牌 / 歌曲的链接：链接文字基本都是名字，默认不翻
   var NAME_LINKS = [
-    "a[href*='/release/']", "a[href*='/artist/']", "a[href*='/list/']",
-    "a[href*='/~']", "a[href*='/label/']", "a[href*='/song/']", "a[href*='/film/']",
-    "a[href*='/concert/']", "a[href*='/venue/']",
+    // 只认路径开头的链接，避免把 /recommendations/xxx/release/ 这类页面当成专辑名
+    hrefSel(["release/", "artist/", "list/", "~", "label/", "song/", "film/", "concert/", "venue/"]),
     ".album", ".artist", ".song", ".user", ".release_title", ".album_title",
     ".tracklist_title", ".page_release_title", ".artist_name_hdr", ".subject"
   ].join(",");
@@ -41,7 +44,7 @@
     "Next": 1, "Previous": 1, "Prev": 1, "Write a review": 1, "Add release": 1, "Vote": 1
   };
 
-  var GENRE_LINK = "a[href*='/genre/'], a.genre";
+  var GENRE_LINK = hrefSel(["genre/"]) + ", a.genre";
   var GENRE_CTX = ".genre, [class*='_genres'], [class*='genres_'], .genre_name, .page_genre_name";
   var DESC_CTX = "[class*='descriptors'], a[href*='/descriptor/'], .descriptor";
 

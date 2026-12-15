@@ -5,7 +5,11 @@
 
   var BLOCK_SEL = ".rendered_text";
   // 歌名和专辑名（发行名）
-  var TITLE_SEL = "a.song, a[href*='/song/'], .tracklist_title, a.album, a[href*='/release/']";
+  // RYM 链接有相对路径（/release/...）和完整网址两种写法；只认路径开头，避免误伤 /recommendations/xxx/release/
+  function hrefSel(paths) {
+    return paths.map(function (p) { return "a[href^='/" + p + "'], a[href*='rateyourmusic.com/" + p + "']"; }).join(", ");
+  }
+  var TITLE_SEL = "a.song, .tracklist_title, a.album, " + hrefSel(["song/", "release/"]);
   var BLOCK_TAGS = /^(P|DIV|LI|UL|OL|BLOCKQUOTE|H[1-6]|TABLE|TR|TD|SECTION)$/;
   var LANG_NAME = { en: "英文", ja: "日文", ko: "韩文" };
   var displayNames = null;
@@ -394,8 +398,8 @@
 
   // ============ 浏览器翻译模式 ============
   // 插件不翻正文；把专名标成“不翻译”，交给 Chrome/Edge 的“翻译此页”或沉浸式翻译等插件。
-  var NAME_SEL = "a[href*='/release/'], a[href*='/artist/'], a[href*='/song/'], a[href*='/list/'], a[href*='/~'], " +
-    "a[href*='/label/'], a[href*='/film/'], a.album, a.artist, a.song, a.user, .ui_name_locale, .header_profile_link";
+  var NAME_SEL = hrefSel(["release/", "artist/", "song/", "list/", "~", "label/", "film/"]) +
+    ", a.album, a.artist, a.song, a.user, .ui_name_locale, .header_profile_link";
   var browserMode = false;
   function markNames(root) {
     if (!root.querySelectorAll) return;

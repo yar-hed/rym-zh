@@ -674,3 +674,103 @@ var RYM_PATTERNS = [
   [/#([\d,]+) for the (\d{4})s/g, "$2 年代第 $1 名"],
   [/#([\d,]+) overall/g, "总榜第 $1 名"]
 ];
+
+// ===== 1.0.2 补充：排行榜筛选区等 =====
+Object.assign(RYM_UI, {
+  "Must contain": "必须包含",
+  "Only exclude items containing": "只排除同时包含",
+  "as influences": "作为影响",
+  "as influence": "作为影响",
+  "as either genres or influences": "作为流派或影响",
+  "as primary genre or influence": "作为主流派或影响",
+  "Include sub-genres": "包含子流派",
+  "Exclude sub-genres": "排除子流派",
+  "Include sub-descriptors": "包含子描述词",
+  "Exclude sub-descriptors": "排除子描述词",
+  "Include genres": "包含流派",
+  "Include influences": "包含影响",
+  "Include as either genre or influence": "作为流派或影响包含",
+  "Include descriptors": "包含描述词",
+  "Include languages": "包含语言",
+  "Include Artist Locations": "包含艺人所在地",
+  "Include User Locations": "包含用户所在地",
+  "Exclude genres": "排除流派",
+  "Exclude influences": "排除影响",
+  "Exclude as either genre or influence": "作为流派或影响排除",
+  "Exclude descriptors": "排除描述词",
+  "Exclude languages": "排除语言",
+  "Exclude Artist Locations": "排除艺人所在地",
+  "Exclude User Locations": "排除用户所在地",
+  "Filter this chart by genre, country, language, location or descriptor": "按流派、国家、语言、地区或描述词筛选排行榜",
+  "Edit...": "编辑…",
+  "Edit…": "编辑…",
+  "Separate": "单独列出",
+  "Include deweighted": "包含降权的",
+  "Only": "仅限",
+  "Include in main chart": "并入主榜",
+  "Add filters": "添加筛选",
+  "Saved charts": "已保存的排行榜",
+  "Current chart": "当前排行榜",
+  "Soundtracks": "原声",
+  "Live": "现场",
+  "Archival": "存档",
+  "Go to Recommendations": "前往推荐",
+  "Discover music based on your ratings": "根据你的评分发现音乐",
+  "As determined by users' ratings": "根据用户评分",
+  "Most number of ratings": "评分人数最多",
+  "Relatively unknown but with high average ratings": "知名度较低但平均分很高",
+  "Artists are limited to one entry per chart": "每位艺人在榜单中只出现一次",
+  "Music releases": "音乐发行",
+  "Albums, EPs, etc.": "专辑、EP 等",
+  "main": "主要",
+  "Unauthorized": "未授权发行",
+  "Addl release": "附加发行",
+  "Video Games": "电子游戏",
+  "of": "·",
+  "Charts from all-time": "历史总榜",
+  "Specific year or decade": "指定年份或年代",
+  "Ex. \"1984\", \"2010s\"": "例如“1984”“2010s”",
+  "Year range": "年份范围",
+  "Ex. \"1984-2016\"": "例如“1984-2016”",
+  "To choose a single year, click the year (e.g. \"15\" for 2015)": "选单个年份：点年份（例如点“15”代表 2015 年）",
+  "To choose a decade, click the decade (left column)": "选年代：点左列的年代",
+  "To choose a year range, click the first year/decade, then click the second year/decade": "选年份范围：先点起始年份或年代，再点结束年份或年代",
+  "Only include ratings from users...": "只统计这些用户的评分…",
+  "I'm following": "我关注的人",
+  "My followers": "关注我的人",
+  "Myself": "我自己",
+  "Others": "其他人",
+  "Exclude releases that I have:": "排除我已经：",
+  "Cataloged": "收藏的",
+  "Wishlisted": "加入心愿单的",
+  "Live releases:": "现场发行：",
+  "Archival releases:": "存档发行：",
+  "Soundtracks and scores:": "原声与配乐：",
+  "Show advanced options": "显示高级选项",
+  "Show all advanced options": "显示全部高级选项",
+  "Hide advanced options": "隐藏高级选项",
+  "Support RYM by becoming a subscriber": "成为订阅会员，支持 RYM",
+  "Support RYM by becoming a subscriber to access additional chart features, including:": "成为订阅会员支持 RYM，即可使用更多排行榜功能，包括：",
+  "Adjust popularity weighting": "调整热度权重",
+  "Filter by minimum or maximum number of ratings": "按最少或最多评分人数筛选",
+  "Filter by age of users who rated": "按评分用户的年龄筛选",
+  "See 1.5 times as many results per chart (Standard) or 2x (Select)": "每个排行榜可看 1.5 倍（Standard）或 2 倍（Select）的结果",
+  "Access charts that are updated daily (Select)": "查看每日更新的排行榜（Select）",
+  "View subscription options": "查看订阅方案",
+  "Press the": "点击",
+  "icon at the top of the chart to save it here for easy access in the future. Press the": "图标（在排行榜顶部）可把它保存到这里，方便以后打开。点击",
+  "icon to make the chart your default when visiting charts.": "图标可把它设为打开排行榜时的默认榜单。"
+});
+
+// 排行榜版本："Weekly: 8 Dec" -> "每周：12月8日"
+RYM_PATTERNS.push(
+  [new RegExp("^(Weekly|Daily|Monthly|Yearly): (\\d{1,2}) " + RYM_MONTH_RE + "$"), function (m, k, d, mo) {
+    return { Weekly: "每周", Daily: "每日", Monthly: "每月", Yearly: "每年" }[k] + "：" + RYM_MONTHS[mo] + "月" + parseInt(d, 10) + "日";
+  }],
+  // 缩写的评分人数："3k" -> "3千"，"21k" -> "2.1万"，"1.2m" -> "120万"
+  [/^(\d+(?:\.\d+)?)([km])$/i, function (m, n, u) {
+    var v = parseFloat(n) * (u.toLowerCase() === "m" ? 1000000 : 1000);
+    if (v >= 10000) return String(Math.round(v / 1000) / 10).replace(/\.0$/, "") + "万";
+    return String(Math.round(v / 100) / 10).replace(/\.0$/, "") + "千";
+  }]
+);
