@@ -126,7 +126,7 @@
       ".rymzh-toggle{font-size:11px;color:#888;cursor:pointer;margin:2px 0 6px;display:inline-block;user-select:none}" +
       ".rymzh-toggle:hover{text-decoration:underline}" +
       ".rymzh-sub{opacity:.75;font-size:.9em;margin-left:2px}" +
-      ".rymzh-fab{position:fixed;right:16px;bottom:16px;z-index:2147483647;background:#204c8c;color:#fff;" +
+      ".rymzh-fab{position:fixed;right:16px;bottom:16px;z-index:2147483647;background:#006ed1;color:#fff;" +
       "font:13px/1.4 'PingFang SC','Microsoft YaHei',sans-serif;padding:8px 12px;border-radius:8px;" +
       "box-shadow:0 2px 8px rgba(0,0,0,.3);cursor:pointer;max-width:260px}";
     document.documentElement.appendChild(s);

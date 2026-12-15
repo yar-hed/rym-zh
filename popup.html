@@ -3,28 +3,43 @@
 <head>
 <meta charset="utf-8">
 <style>
-  body { font: 13px/1.5 "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; width: 300px; margin: 0; padding: 14px; color: #222; }
-  h1 { font-size: 15px; margin: 0 0 10px; }
-  label { display: flex; align-items: center; gap: 8px; margin: 6px 0; cursor: pointer; }
-  .hint { color: #777; font-size: 12px; margin: 8px 0; }
-  button { margin-top: 6px; padding: 5px 10px; font: inherit; cursor: pointer; }
-  .group { color: #999; font-size: 11px; margin: 10px 0 2px; }
-  hr { border: 0; border-top: 1px solid #eee; margin: 12px 0; }
+  /* 配色取自 RYM 深色主题（Eve） */
+  :root { color-scheme: dark; --bg:#0b1528; --panel:#152238; --raised:#1c2b45; --line:#26375a; --line2:#3b4f75; --text:#dbe0e9; --sub:#959caf; --link:#84c5fb; --accent:#006ed1; --accent2:#0061b9; }
+  body { font: 13px/1.5 "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; width: 300px; margin: 0; padding: 14px; color: var(--text); background: var(--bg); }
+  h1 { font-size: 15px; margin: 0 0 8px; color: #fff; }
+  label { display: flex; align-items: center; gap: 8px; margin: 5px 0; cursor: pointer; }
+  input[type=checkbox] { accent-color: var(--accent); margin: 0; }
+  fieldset { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; margin: 10px 0 0; padding: 4px 10px 8px; }
+  fieldset:disabled { opacity: .45; }
+  fieldset:disabled label { cursor: default; }
+  legend { padding: 0 4px; font-weight: 600; font-size: 12px; color: var(--link); }
+  legend span { font-weight: normal; color: var(--sub); }
+  .fixed { color: var(--sub); font-size: 12px; margin: 4px 0 2px; }
+  .engine { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0 6px; padding-bottom: 6px; border-bottom: 1px dashed var(--line); font-size: 12px; color: var(--sub); }
+  .engine b { font-weight: 600; color: var(--text); }
+  button { flex: none; padding: 3px 10px; font: inherit; font-size: 12px; cursor: pointer; color: #fff; background: var(--accent); border: 1px solid var(--accent); border-radius: 6px; }
+  button:hover { background: var(--accent2); border-color: var(--accent2); }
+  .hint { color: var(--sub); font-size: 12px; margin: 10px 0 0; }
 </style>
 </head>
 <body>
   <h1>RYM 简体中文汉化</h1>
   <label><input type="checkbox" id="enabled"> 启用汉化</label>
-  <div class="group">内置词典（即时，不用模型）</div>
-  <label><input type="checkbox" id="basics"> 翻译流派名和描述词</label>
-  <div class="group">翻译模型（用下方设置的引擎）</div>
-  <label><input type="checkbox" id="paragraphs"> 翻译介绍和评论</label>
-  <label><input type="checkbox" id="titles"> 外文歌名、专辑名后补中文</label>
-  <div class="hint">导航、按钮、日期等界面文字始终用内置词典翻译。修改设置后，RYM 页面会自动刷新。</div>
-  <hr>
-  <b>翻译引擎</b>
-  <div class="hint" id="engineName" style="margin:4px 0"></div>
-  <button id="openOptions">翻译引擎设置…</button>
+
+  <fieldset id="dictGroup">
+    <legend>内置词典 <span>· 即时，不用模型</span></legend>
+    <div class="fixed">✓ 导航、按钮、日期等界面文字（始终翻译）</div>
+    <label><input type="checkbox" id="basics"> 翻译流派名和描述词</label>
+  </fieldset>
+
+  <fieldset id="modelGroup">
+    <legend>翻译模型 <span>· 下面两项都用这个引擎</span></legend>
+    <div class="engine"><div>引擎：<b id="engineName"></b></div><button id="openOptions">更换…</button></div>
+    <label><input type="checkbox" id="paragraphs"> 翻译介绍和评论</label>
+    <label><input type="checkbox" id="titles"> 外文歌名、专辑名后补中文</label>
+  </fieldset>
+
+  <div class="hint">修改设置后，RYM 页面会自动刷新。</div>
   <script src="popup.js"></script>
 </body>
 </html>
