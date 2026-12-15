@@ -4,9 +4,13 @@
   "use strict";
 
   var BLOCK_SEL = ".rendered_text";
-  var TITLE_SEL = "a.song, a[href*='/song/'], .tracklist_title";
+  // 歌名和专辑名（发行名）
+  var TITLE_SEL = "a.song, a[href*='/song/'], .tracklist_title, a.album, a[href*='/release/']";
   var BLOCK_TAGS = /^(P|DIV|LI|UL|OL|BLOCKQUOTE|H[1-6]|TABLE|TR|TD|SECTION)$/;
-  var LANG_NAME = { en: "英文", ja: "日文", ko: "韩文", ru: "俄文", fr: "法文", de: "德文", es: "西班牙文", pt: "葡萄牙文", it: "意大利文" };
+  var LANG_NAME = { en: "英文", ja: "日文", ko: "韩文" };
+  var displayNames = null;
+  try { displayNames = new Intl.DisplayNames(["zh-CN"], { type: "language" }); } catch (e) {}
+  function langName(l) { return LANG_NAME[l] || (displayNames && displayNames.of(l)) || l; }
 
   var settings = { enabled: true, paragraphs: true, titles: true };
   var useLLM = false, llmLimit = 1;
@@ -21,7 +25,7 @@
       var w = waiting[e.data.id]; delete waiting[e.data.id];
       e.data.ok ? w.resolve(e.data.data) : w.reject(new Error(e.data.data));
     } else if (e.data.__rymzh === "progress" && fab && e.data.loaded < 1) {
-      setButton("正在下载翻译模型（" + (LANG_NAME[e.data.src] || e.data.src) + "）… " + Math.round((e.data.loaded || 0) * 100) + "%", true);
+      setButton("正在下载翻译模型（" + langName(e.data.src) + "）… " + Math.round((e.data.loaded || 0) * 100) + "%", true);
     }
   });
   function call(cmd, text, src) {
@@ -142,10 +146,12 @@
       var failed = [];
       res.forEach(function (r, i) {
         if (r.status === "fulfilled") langStatus[langs[i]] = "available";
-        else failed.push((LANG_NAME[langs[i]] || langs[i]) + "：" + r.reason.message);
+        else failed.push(langName(langs[i]) + "：" + r.reason.message);
       });
       status = langStatus.en || status;
+      fabLangs = fabLangs.filter(function (l) { return langStatus[l] !== "available"; });
       startAll();
+      if (started.t) watchTitles(document.body); // 之前因模型没下载而跳过的标题重新处理
       if (failed.length) setButton("部分翻译模型下载失败，点此重试（" + failed.join("；") + "）", false);
       else removeButton();
     });
@@ -307,6 +313,7 @@
     var text = titleText(el);
     var lang = titleLang(text);
     if (!lang) return;
+    if (typeof RYM_UI !== "undefined" && Object.prototype.hasOwnProperty.call(RYM_UI, text)) return; // 是界面按钮，不是标题
     el.dataset.rymzhSub = "1";
     pendingTitles.push({ el: el, text: text, lang: lang });
     clearTimeout(titleTimer);
@@ -346,6 +353,7 @@
               try { await call("create", null, src); } catch (e) { langStatus[src] = "downloadable"; }
             }
           }
+          if (langStatus[src] === "downloadable" || langStatus[src] === "downloading") offerDownload(src);
           srcs.push(src);
         }
       }
@@ -359,6 +367,14 @@
       });
     });
   }
+  // 离线模式下遇到还没下载的语言（如西班牙文标题），在右下角提示下载
+  function offerDownload(lang) {
+    if (fabLangs.indexOf(lang) >= 0 || (fab && fab.dataset.busy)) return;
+    fabLangs.push(lang);
+    setButton("点此下载离线翻译模型（" + fabLangs.map(langName).join("、") + "→中文），只需下载一次。" +
+      "想要效果更好：在插件弹窗的“翻译引擎设置”里配置免费的大模型。", false);
+  }
+
   function watchTitles(root) {
     if (!root.querySelectorAll) return;
     var list = Array.from(root.querySelectorAll(TITLE_SEL));
@@ -419,7 +435,7 @@
         return s.titles && titles.some(function (t) { return titleLang(t) === lg; });
       });
       if (fabLangs.length) {
-        setButton("点此下载离线翻译模型（" + fabLangs.map(function (lg) { return LANG_NAME[lg]; }).join("、") +
+        setButton("点此下载离线翻译模型（" + fabLangs.map(langName).join("、") +
           "→中文），只需下载一次。想要效果更好：在插件弹窗的“翻译引擎设置”里配置免费的大模型。", false);
       }
     });
