@@ -764,6 +764,8 @@ Object.assign(RYM_UI, {
 
 // 排行榜版本："Weekly: 8 Dec" -> "每周：12月8日"
 RYM_PATTERNS.push(
+  [/^Show ([\d,]+) subgenres?$/i, "展开 $1 个子流派"],
+  [/^Hide ([\d,]+) subgenres?$/i, "收起 $1 个子流派"],
   [new RegExp("^(Weekly|Daily|Monthly|Yearly): (\\d{1,2}) " + RYM_MONTH_RE + "$"), function (m, k, d, mo) {
     return { Weekly: "每周", Daily: "每日", Monthly: "每月", Yearly: "每年" }[k] + "：" + RYM_MONTHS[mo] + "月" + parseInt(d, 10) + "日";
   }],

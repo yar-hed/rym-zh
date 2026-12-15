@@ -97,13 +97,15 @@
       var tail = words.slice(i).join(" ");
       if (!has(GENRES_L, tail)) continue;
       var head = words.slice(0, i), parts = [], ok = true;
-      for (var j = 0; j < head.length && ok; j++) {
-        // 两个词的修饰语（如 west african）优先
-        var two = j + 1 < head.length ? head[j] + " " + head[j + 1] : null;
-        if (two && has(MODS_L, two)) { parts.push(MODS_L[two]); j++; }
-        else if (has(MODS_L, head[j])) parts.push(MODS_L[head[j]]);
-        else if (has(GENRES_L, head[j])) parts.push(GENRES_L[head[j]]);
-        else ok = false;
+      for (var j = 0; j < head.length && ok; ) {
+        // 多个词的修饰语优先（如 indigenous north american、shetland & orkney）
+        var hit = false;
+        for (var n = Math.min(4, head.length - j); n >= 1 && !hit; n--) {
+          var phrase = head.slice(j, j + n).join(" ");
+          if (has(MODS_L, phrase)) { parts.push(MODS_L[phrase]); j += n; hit = true; }
+          else if (n === 1 && has(GENRES_L, phrase)) { parts.push(GENRES_L[phrase]); j += 1; hit = true; }
+        }
+        if (!hit) ok = false;
       }
       if (ok) return parts.join("") + GENRES_L[tail];
     }
@@ -134,7 +136,7 @@
         return p;
       });
       if (changed) return out.join("，");
-      return lookupUI(key);
+      return lookupUI(key) || applyPatterns(key);
     }
     if (ctx === "genre") {
       var g = lookupGenre(key);
