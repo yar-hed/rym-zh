@@ -231,6 +231,11 @@
     ".page_genre_index_news_item_main_body"
   ].join(",");
   function normDesc(t) { return t.replace(/\s+/g, " ").trim(); }
+  function descLookup(t) {
+    if (typeof rymDescKey !== "function") return null;
+    var k = rymDescKey(t);
+    return has(GDESC, k) ? GDESC[k] : null;
+  }
   // 把原来的链接（流派名）按中文名放回译文里
   function relinkWord(el, word, a) {
     if (!word) return;
@@ -249,12 +254,11 @@
   }
   function translateDesc(el) {
     if (el.dataset.rymzhDesc) return;
-    var text = normDesc(el.textContent), zh = null, prefix = null;
-    if (has(GDESC, text)) zh = GDESC[text];
-    else {
+    var text = normDesc(el.textContent), zh = descLookup(text), prefix = null;
+    if (!zh) {
       // 新闻栏：“Tokyo Rockers: Short-lived ...”
       var m = text.match(/^(.{1,80}?): (.+)$/);
-      if (m && has(GDESC, m[2])) { zh = GDESC[m[2]]; prefix = m[1]; }
+      if (m && (zh = descLookup(m[2]))) prefix = m[1];
     }
     if (!zh) return;
     var links = Array.from(el.querySelectorAll("a"));

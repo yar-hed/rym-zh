@@ -253,9 +253,8 @@
   // 流派简介是固定文字，由内置词典翻译，不交给模型
   function isDictDesc(block) {
     if (block.dataset.rymzhDesc || block.closest("[data-rymzh-desc]")) return true;
-    if (typeof RYM_GENRE_DESC === "undefined") return false;
-    var k = block.textContent.replace(/\s+/g, " ").trim();
-    return Object.prototype.hasOwnProperty.call(RYM_GENRE_DESC, k);
+    if (typeof RYM_GENRE_DESC === "undefined" || typeof rymDescKey !== "function") return false;
+    return Object.prototype.hasOwnProperty.call(RYM_GENRE_DESC, rymDescKey(block.textContent));
   }
 
   function translateBlock(block) {

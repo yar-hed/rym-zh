@@ -1944,7 +1944,7 @@ Object.assign(RYM_GENRES, {
   "Afro-Pop": "非洲流行",
   "Afrobeat Revival": "非洲节拍复兴",
   "Afro-Fusion": "非洲融合",
-  "Alté": "阿尔泰（尼日利亚另类）",
+  "Alté": "尼日利亚另类流行",
   "Palm-Wine": "棕榈酒音乐",
   "Hiplife": "嘻哈莱夫",
   "Azonto": "阿宗托",
@@ -3126,7 +3126,19 @@ Object.assign(RYM_GENRES, {
   "Trap shaabi": "陷阱沙比",
   "Urban Cowboy": "都市牛仔",
   "Industrial Musical": "工业音乐剧",
-  "Stoner Rap": "石人说唱"
+  "Stoner Rap": "石人说唱",
+  "Southern African Music": "南部非洲音乐",
+  "Adhunik geet": "尼泊尔现代歌曲",
+  "Afrofuturism": "非洲未来主义",
+  "Agbadza": "阿巴扎鼓舞",
+  "Agbekor": "阿贝科尔战舞",
+  "Akishibu-kei": "秋叶原涩谷系",
+  "Akron Sound": "阿克伦之声",
+  "Al jeel": "埃及新生代流行",
+  "Al-Jadīd": "阿拉伯新派音乐",
+  "Aleke": "阿莱克",
+  "Alloukou": "阿卢库",
+  "Alpenrock": "阿尔卑斯摇滚"
 });
 
 Object.assign(RYM_GENRE_MODIFIERS, {
