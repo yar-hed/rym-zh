@@ -25,7 +25,7 @@
 
 目前没有上架应用商店，需要以“开发者模式”加载：
 
-1. 下载本仓库：点页面上方绿色的 **Code → Download ZIP**，解压，得到一个文件夹（里面能直接看到 `manifest.json`）。这个文件夹之后不要删除或移动。
+1. 到 [Releases](https://github.com/sheheisj/rym-zh/releases/latest) 下载最新的 `rym-zh-v*.zip`，**右键 → 解压**，得到 `rym-zh` 文件夹（里面能直接看到 `manifest.json`）。这个文件夹之后不要删除或移动。也可以点仓库页面的 **Code → Download ZIP** 下载最新代码。
 2. 打开扩展管理页：
    - Chrome：地址栏输入 `chrome://extensions`
    - Edge：地址栏输入 `edge://extensions`
@@ -35,7 +35,7 @@
 
 > 不要直接把 zip 拖进扩展页面，Chrome 不认压缩包，会报 “Could not unzip extension”。
 
-**更新**：下载新版覆盖原文件夹，然后在扩展页点插件卡片上的刷新图标。
+**更新**：从 Releases 下载新版，解压覆盖原文件夹，然后在扩展页点插件卡片上的刷新图标。
 
 ## 配置翻译引擎
 
