@@ -221,10 +221,62 @@
     attrDone.set(el, rec);
   }
 
+  // ===== 流派简介：固定文字，用内置词典翻译，不交给模型 =====
+  var GDESC = typeof RYM_GENRE_DESC !== "undefined" ? RYM_GENRE_DESC : {};
+  var GDESC_SEL = [
+    ".hierarchy_list_item_details > p",
+    ".page_genre_index_hierarchy_item_description",
+    ".page_genre_index_hierarchy_item_description_expanded",
+    ".page_genre_description_short > .rendered_text",
+    ".page_genre_index_news_item_main_body"
+  ].join(",");
+  function normDesc(t) { return t.replace(/\s+/g, " ").trim(); }
+  // 把原来的链接（流派名）按中文名放回译文里
+  function relinkWord(el, word, a) {
+    if (!word) return;
+    var tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), n;
+    while ((n = tw.nextNode())) {
+      if (n.parentElement && n.parentElement.closest("a")) continue;
+      var i = n.nodeValue.indexOf(word);
+      if (i < 0) continue;
+      var mid = n.splitText(i);
+      mid.splitText(word.length);
+      var link = a.cloneNode(false);
+      link.textContent = word;
+      mid.parentNode.replaceChild(link, mid);
+      return;
+    }
+  }
+  function translateDesc(el) {
+    if (el.dataset.rymzhDesc) return;
+    var text = normDesc(el.textContent), zh = null, prefix = null;
+    if (has(GDESC, text)) zh = GDESC[text];
+    else {
+      // 新闻栏：“Tokyo Rockers: Short-lived ...”
+      var m = text.match(/^(.{1,80}?): (.+)$/);
+      if (m && has(GDESC, m[2])) { zh = GDESC[m[2]]; prefix = m[1]; }
+    }
+    if (!zh) return;
+    var links = Array.from(el.querySelectorAll("a"));
+    el.dataset.rymzhDesc = "1";
+    el.textContent = (prefix ? (lookupGenre(prefix) || prefix) + "：" : "") + zh;
+    links.forEach(function (a) {
+      var name = normDesc(a.textContent);
+      relinkWord(el, lookupGenre(name) || name, a);
+    });
+    el.classList.add(DONE_CLASS);
+  }
+  function translateDescs(root) {
+    if (!settings.basics || !root.querySelectorAll) return;
+    if (root.matches && root.matches(GDESC_SEL)) translateDesc(root);
+    root.querySelectorAll(GDESC_SEL).forEach(translateDesc);
+  }
+
   function walk(root) {
     if (!root) return;
     if (root.nodeType === 3) { translateTextNode(root); return; }
     if (root.nodeType !== 1 && root.nodeType !== 9 && root.nodeType !== 11) return;
+    translateDescs(root);
     if (root.nodeType === 1) {
       if (root.matches(HARD_SKIP) && root.tagName !== "INPUT") return;
       translateAttrs(root);

@@ -250,6 +250,14 @@
     block.after(t);
   }
 
+  // 流派简介是固定文字，由内置词典翻译，不交给模型
+  function isDictDesc(block) {
+    if (block.dataset.rymzhDesc || block.closest("[data-rymzh-desc]")) return true;
+    if (typeof RYM_GENRE_DESC === "undefined") return false;
+    var k = block.textContent.replace(/\s+/g, " ").trim();
+    return Object.prototype.hasOwnProperty.call(RYM_GENRE_DESC, k);
+  }
+
   function translateBlock(block) {
     if (block.dataset.rymzh) return;
     var use = block.closest(REVIEW_SEL) ? "review" : "intro";
@@ -257,7 +265,7 @@
     block.dataset.rymzh = "pending";
     enqueue(use, async function () {
       if (!block.isConnected) return;
-      if (!worthTranslating(block.textContent)) { block.dataset.rymzh = "skip"; return; }
+      if (!worthTranslating(block.textContent) || isDictDesc(block)) { block.dataset.rymzh = "skip"; return; }
       var orig = block.cloneNode(true);
       var groups = collectGroups(block, []).filter(function (g) { return g.length && worthTranslating(groupText(g)); });
       if (!groups.length) { block.dataset.rymzh = "skip"; return; }

@@ -36,6 +36,7 @@
         "dict/ui.js",
         "dict/genres.js",
         "dict/descriptors.js",
+        "dict/genre_desc.js",
         "content.js",
         "para.js"
       ],
