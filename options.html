@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>RYM 汉化 · 翻译引擎设置</title>
+<style>
+  :root { --bg:#1b1c1f; --panel:#232428; --line:#36373c; --text:#e8e8ea; --sub:#9a9ba1; --accent:#4c8dff; --ok:#3fb950; --bad:#f0616d; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.6 "PingFang SC","Microsoft YaHei",system-ui,sans-serif; }
+  .wrap { display:flex; max-width:1100px; margin:0 auto; padding:24px; gap:24px; }
+  aside { width:260px; flex:none; }
+  main { flex:1; min-width:0; }
+  h1 { font-size:18px; margin:0 0 4px; }
+  .muted { color:var(--sub); font-size:12px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
+  .plist { list-style:none; margin:12px 0; padding:0; }
+  .plist li { display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:8px; cursor:pointer; border:1px solid transparent; }
+  .plist li:hover { background:#2b2c31; }
+  .plist li.sel { border-color:var(--accent); background:#262b36; }
+  .plist .name { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .plist .tag { font-size:11px; color:var(--ok); }
+  .avatar { width:26px; height:26px; border-radius:6px; background:#3a3b41; display:flex; align-items:center; justify-content:center; font-weight:600; font-size:12px; flex:none; }
+  label.f { display:block; margin:14px 0 6px; font-size:13px; }
+  label.f .req { color:var(--bad); }
+  input[type=text], input[type=password], input[type=url], input[type=number], select, textarea {
+    width:100%; background:#1d1e22; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:8px 10px; font:inherit; }
+  textarea { min-height:70px; font-family:ui-monospace,Consolas,monospace; font-size:12px; }
+  input:focus, select:focus, textarea:focus { outline:none; border-color:var(--accent); }
+  .row { display:flex; gap:12px; }
+  .row > * { flex:1; min-width:0; }
+  button { background:#2f3036; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:7px 14px; font:inherit; cursor:pointer; }
+  button:hover { border-color:#55575e; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button.danger { color:var(--bad); }
+  .bar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .spacer { flex:1; }
+  details summary { cursor:pointer; font-weight:600; margin:4px 0; }
+  .switch { display:flex; align-items:center; justify-content:space-between; margin:14px 0 6px; }
+  .presets { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .presets button { padding:4px 10px; font-size:12px; border-radius:14px; }
+  .msg { margin-top:10px; font-size:13px; white-space:pre-wrap; word-break:break-all; }
+  .msg.ok { color:var(--ok); } .msg.bad { color:var(--bad); }
+  .keywrap { position:relative; }
+  .keywrap button { position:absolute; right:4px; top:4px; padding:3px 8px; font-size:12px; }
+  .hint { color:var(--sub); font-size:12px; margin-top:4px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <aside>
+    <h1>翻译引擎</h1>
+    <div class="muted">用于翻译评论、介绍正文和外文歌名。界面文字始终用内置词典，不受影响。</div>
+    <ul class="plist" id="plist"></ul>
+    <button id="addBtn" style="width:100%">＋ 新建配置</button>
+    <div class="card" style="margin-top:16px">
+      <b>正在使用</b>
+      <div id="activeName" style="margin-top:4px"></div>
+      <div class="hint">在左侧选中一个配置后点“设为当前”。选“Chrome 离线模型”则不调用任何在线服务。</div>
+    </div>
+  </aside>
+
+  <main>
+    <div class="card" id="offlineCard" style="display:none">
+      <h1>Chrome 离线模型</h1>
+      <p class="muted">使用 Chrome 自带的离线翻译模型（需电脑版 Chrome 138 以上）。免费、文字不离开本机，但效果不如大模型。首次使用时在 RYM 页面右下角点按钮下载模型。</p>
+      <div class="bar"><button class="primary" id="useOffline">设为当前</button></div>
+    </div>
+
+    <div id="editor">
+      <div class="card">
+        <div class="bar">
+          <b id="editorTitle">编辑配置</b>
+          <span class="spacer"></span>
+          <span class="muted">快速填入：</span>
+        </div>
+        <div class="presets" id="presets"></div>
+      </div>
+
+      <div class="card">
+        <div class="row">
+          <div>
+            <label class="f">名称 <span class="req">*</span></label>
+            <input type="text" id="f_name" placeholder="例如：智谱免费">
+          </div>
+          <div>
+            <label class="f">备注</label>
+            <input type="text" id="f_note" placeholder="例如：自己的账号">
+          </div>
+        </div>
+        <label class="f">官网链接</label>
+        <input type="url" id="f_site" placeholder="https://example.com（可选，用于跳转申请 Key）">
+        <label class="f">API Key</label>
+        <div class="keywrap">
+          <input type="password" id="f_key" placeholder="粘贴 API Key（本地模型如 Ollama 可留空）">
+          <button id="toggleKey" type="button">显示</button>
+        </div>
+        <div class="hint">Key 只保存在这台电脑的浏览器里，不会同步。</div>
+        <label class="f">请求地址 <span class="req">*</span></label>
+        <input type="url" id="f_base" placeholder="https://your-api-endpoint.com/v1">
+        <div class="hint" id="urlPreview"></div>
+
+        <label class="f">模型 <span class="req">*</span></label>
+        <div class="bar">
+          <input type="text" id="f_model" list="modelList" placeholder="例如 glm-4.7-flash" style="flex:1">
+          <datalist id="modelList"></datalist>
+          <button id="fetchModels" type="button">获取模型列表</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <details id="adv">
+          <summary>高级选项</summary>
+          <label class="f">上游格式</label>
+          <select id="f_format">
+            <option value="openai">OpenAI Chat Completions（兼容格式，绝大多数服务）</option>
+            <option value="anthropic">Anthropic Messages（原生）</option>
+          </select>
+          <div class="switch">
+            <span>完整 URL <span class="muted">（打开后请求地址原样使用，不自动补 /chat/completions 等路径）</span></span>
+            <input type="checkbox" id="f_full">
+          </div>
+          <label class="f">认证方式</label>
+          <select id="f_auth">
+            <option value="bearer">Authorization: Bearer（默认）</option>
+            <option value="x-api-key">x-api-key</option>
+            <option value="api-key">api-key（Azure）</option>
+            <option value="none">不需要认证</option>
+          </select>
+          <div class="row">
+            <div>
+              <label class="f">同时请求数</label>
+              <input type="number" id="f_conc" min="1" max="10" value="3">
+              <div class="hint">免费版常限制为 1</div>
+            </div>
+            <div>
+              <label class="f">温度</label>
+              <input type="number" id="f_temp" min="0" max="2" step="0.1" value="0.3">
+            </div>
+            <div>
+              <label class="f">JSON 模式</label>
+              <select id="f_json">
+                <option value="on">开启（推荐）</option>
+                <option value="off">关闭</option>
+              </select>
+            </div>
+          </div>
+          <label class="f">额外请求参数（JSON，可选）</label>
+          <textarea id="f_extra" placeholder='例如 {"thinking": {"type": "disabled"}}'></textarea>
+          <label class="f">附加翻译要求（可选，会加到提示词里）</label>
+          <textarea id="f_prompt" placeholder="例如：流派名保留英文；语气更口语一些。"></textarea>
+        </details>
+      </div>
+
+      <div class="card">
+        <div class="bar">
+          <button class="primary" id="saveBtn">保存</button>
+          <button id="saveUseBtn">保存并设为当前</button>
+          <button id="testBtn">测试 / 测速</button>
+          <button id="openSite">去官网申请 Key</button>
+          <span class="spacer"></span>
+          <button class="danger" id="delBtn">删除</button>
+        </div>
+        <div class="msg" id="msg"></div>
+      </div>
+    </div>
+  </main>
+</div>
+<script src="options.js"></script>
+</body>
+</html>

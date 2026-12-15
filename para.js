@@ -1,0 +1,427 @@
+// 正文翻译 + 歌名补中文
+// 引擎：填了大模型 API key（DeepSeek 等）就用大模型；否则用 Chrome 内置离线翻译模型。
+(function () {
+  "use strict";
+
+  var BLOCK_SEL = ".rendered_text";
+  var TITLE_SEL = "a.song, a[href*='/song/'], .tracklist_title";
+  var BLOCK_TAGS = /^(P|DIV|LI|UL|OL|BLOCKQUOTE|H[1-6]|TABLE|TR|TD|SECTION)$/;
+  var LANG_NAME = { en: "英文", ja: "日文", ko: "韩文", ru: "俄文", fr: "法文", de: "德文", es: "西班牙文", pt: "葡萄牙文", it: "意大利文" };
+
+  var settings = { enabled: true, paragraphs: true, titles: true };
+  var useLLM = false, llmLimit = 1;
+  var status = "checking";      // 给弹窗看的状态
+  var langStatus = {};          // Chrome 离线模型：语言 -> availability
+
+  // ============ 与 bridge.js（Chrome 离线模型）通信 ============
+  var seq = 0, waiting = {};
+  window.addEventListener("message", function (e) {
+    if (e.source !== window || !e.data) return;
+    if (e.data.__rymzh === "res" && waiting[e.data.id]) {
+      var w = waiting[e.data.id]; delete waiting[e.data.id];
+      e.data.ok ? w.resolve(e.data.data) : w.reject(new Error(e.data.data));
+    } else if (e.data.__rymzh === "progress" && fab && e.data.loaded < 1) {
+      setButton("正在下载翻译模型（" + (LANG_NAME[e.data.src] || e.data.src) + "）… " + Math.round((e.data.loaded || 0) * 100) + "%", true);
+    }
+  });
+  function call(cmd, text, src) {
+    return new Promise(function (resolve, reject) {
+      var id = "r" + (++seq);
+      waiting[id] = { resolve: resolve, reject: reject };
+      window.postMessage({ __rymzh: "req", id: id, cmd: cmd, text: text, src: src || "en" }, location.origin);
+    });
+  }
+
+  // ============ 大模型（后台 background.js） ============
+  function llm(texts, kind) {
+    return new Promise(function (resolve, reject) {
+      chrome.runtime.sendMessage({ type: "rymzh-llm", texts: texts, kind: kind }, function (res) {
+        if (chrome.runtime.lastError) return reject(new Error(chrome.runtime.lastError.message));
+        res && res.ok ? resolve(res.data) : reject(new Error(res ? res.data : "无响应"));
+      });
+    });
+  }
+
+  // 把很多段文字分批送去翻译，每批不超过约 4000 字符
+  async function llmMany(texts, kind) {
+    var out = new Array(texts.length), batch = [], idx = [], size = 0;
+    async function flush() {
+      if (!batch.length) return;
+      var b = batch, ix = idx; batch = []; idx = []; size = 0;
+      var res;
+      try { res = await llm(b, kind); }
+      catch (err) {
+        if (b.length === 1) throw err;
+        res = [];
+        for (var t of b) res.push((await llm([t], kind))[0]); // 条数对不上时逐条重试
+      }
+      res.forEach(function (r, i) { out[ix[i]] = r; });
+    }
+    for (var i = 0; i < texts.length; i++) {
+      if (size + texts[i].length > 4000) await flush();
+      batch.push(texts[i]); idx.push(i); size += texts[i].length;
+    }
+    await flush();
+    return out;
+  }
+
+  // ============ Chrome 离线模型 ============
+  function chunks(text) {
+    if (text.length <= 900) return [text];
+    var parts = text.split(/(?<=[.!?。！？])\s+/), out = [], cur = "";
+    parts.forEach(function (p) {
+      if (cur && (cur + " " + p).length > 900) { out.push(cur); cur = p; }
+      else cur = cur ? cur + " " + p : p;
+    });
+    if (cur) out.push(cur);
+    return out;
+  }
+  async function offlineOne(text, src) {
+    var out = [];
+    for (var c of chunks(text)) out.push(await call("translate", c, src));
+    return out.join(" ");
+  }
+
+  // 统一入口：texts -> 译文数组（失败的为 null）
+  async function translateMany(texts, kind, srcs) {
+    if (useLLM) return llmMany(texts, kind);
+    var out = [];
+    for (var i = 0; i < texts.length; i++) {
+      var src = (srcs && srcs[i]) || "en";
+      if (langStatus[src] !== "available") { out.push(null); continue; }
+      try { out.push(await offlineOne(texts[i], src)); } catch (e) { out.push(null); }
+    }
+    return out;
+  }
+
+  // 任务池：大模型并发 3 个，离线模型一次一个
+  var running = 0, jobs = [];
+  function enqueue(fn) {
+    jobs.push(fn); pump();
+  }
+  function pump() {
+    var limit = useLLM ? llmLimit : 1;
+    while (running < limit && jobs.length) {
+      var fn = jobs.shift(); running++;
+      Promise.resolve().then(fn).catch(function (e) { console.warn("[RYM 汉化]", e); })
+        .then(function () { running--; pump(); });
+    }
+  }
+
+  // ============ 样式和"下载模型"按钮 ============
+  function addStyle() {
+    var s = document.createElement("style");
+    s.textContent =
+      ".rymzh-toggle{font-size:11px;color:#888;cursor:pointer;margin:2px 0 6px;display:inline-block;user-select:none}" +
+      ".rymzh-toggle:hover{text-decoration:underline}" +
+      ".rymzh-sub{opacity:.75;font-size:.9em;margin-left:2px}" +
+      ".rymzh-fab{position:fixed;right:16px;bottom:16px;z-index:2147483647;background:#204c8c;color:#fff;" +
+      "font:13px/1.4 'PingFang SC','Microsoft YaHei',sans-serif;padding:8px 12px;border-radius:8px;" +
+      "box-shadow:0 2px 8px rgba(0,0,0,.3);cursor:pointer;max-width:260px}";
+    document.documentElement.appendChild(s);
+  }
+  var fab = null, fabLangs = [];
+  function setButton(text, busy) {
+    if (!fab) {
+      fab = document.createElement("div");
+      fab.className = "rymzh-fab notranslate";
+      fab.addEventListener("click", onFabClick);
+      document.body.appendChild(fab);
+    }
+    fab.textContent = text;
+    fab.style.cursor = busy ? "default" : "pointer";
+    fab.dataset.busy = busy ? "1" : "";
+  }
+  function removeButton() { if (fab) { fab.remove(); fab = null; } }
+  function onFabClick() {
+    if (!fab || fab.dataset.busy) return;
+    setButton("正在准备翻译模型…", true);
+    var langs = fabLangs.slice();
+    // 在同一次点击里发起所有下载（下载需要用户点击才能开始）
+    Promise.allSettled(langs.map(function (l) { return call("create", null, l); })).then(function (res) {
+      var failed = [];
+      res.forEach(function (r, i) {
+        if (r.status === "fulfilled") langStatus[langs[i]] = "available";
+        else failed.push((LANG_NAME[langs[i]] || langs[i]) + "：" + r.reason.message);
+      });
+      status = langStatus.en || status;
+      startAll();
+      if (failed.length) setButton("部分翻译模型下载失败，点此重试（" + failed.join("；") + "）", false);
+      else removeButton();
+    });
+  }
+
+  // ============ 段落翻译 ============
+  var GENRES_L = {};
+  if (typeof RYM_GENRES !== "undefined") for (var k in RYM_GENRES) GENRES_L[k.toLowerCase()] = RYM_GENRES[k];
+
+  // 把译文里出现的链接文字重新变成链接
+  function relink(translated, anchors) {
+    var segs = [translated];
+    anchors.sort(function (a, b) { return b.text.length - a.text.length; });
+    anchors.forEach(function (a) {
+      var cands = [a.text];
+      var g = GENRES_L[a.text.toLowerCase()];
+      if (g) cands.push(g);
+      for (var i = 0; i < segs.length; i++) {
+        if (typeof segs[i] !== "string") continue;
+        for (var j = 0; j < cands.length; j++) {
+          var idx = segs[i].indexOf(cands[j]);
+          if (idx < 0) continue;
+          var link = a.el.cloneNode(false);
+          link.textContent = cands[j];
+          segs.splice(i, 1, segs[i].slice(0, idx), link, segs[i].slice(idx + cands[j].length));
+          return;
+        }
+      }
+    });
+    var frag = document.createDocumentFragment();
+    segs.forEach(function (s) {
+      if (typeof s === "string") { if (s) frag.appendChild(document.createTextNode(s)); }
+      else frag.appendChild(s);
+    });
+    return frag;
+  }
+
+  function worthTranslating(text) {
+    var latin = (text.match(/[A-Za-zÀ-ɏЀ-ӿ]/g) || []).length;
+    var cjk = (text.match(/[぀-ヿ㐀-鿿가-힯]/g) || []).length;
+    return latin >= 8 && cjk < latin / 2;
+  }
+
+  // 把一个正文块按 <br> 和块级元素切成若干"段"
+  function collectGroups(el, groups) {
+    var cur = [];
+    Array.from(el.childNodes).forEach(function (c) {
+      var isBlock = c.nodeType === 1 && (c.tagName === "BR" || BLOCK_TAGS.test(c.tagName));
+      if (isBlock) {
+        groups.push(cur); cur = [];
+        if (c.tagName !== "BR") collectGroups(c, groups);
+      } else if (c.nodeType === 1 || c.nodeType === 3) {
+        cur.push(c);
+      }
+    });
+    groups.push(cur);
+    return groups;
+  }
+  function groupText(nodes) {
+    return nodes.map(function (n) { return n.textContent; }).join("").replace(/\s+/g, " ").trim();
+  }
+  function groupAnchors(nodes) {
+    var anchors = [];
+    nodes.forEach(function (n) {
+      if (n.nodeType !== 1) return;
+      (n.tagName === "A" ? [n] : Array.from(n.querySelectorAll("a"))).forEach(function (a) {
+        var t = a.textContent.trim();
+        if (t.length >= 2) anchors.push({ el: a, text: t });
+      });
+    });
+    return anchors;
+  }
+
+  function addToggle(block, orig, done, label) {
+    var t = document.createElement("div");
+    t.className = "rymzh-toggle notranslate";
+    var showingOrig = false;
+    t.textContent = label + " · 显示原文";
+    t.addEventListener("click", function () {
+      showingOrig = !showingOrig;
+      block.replaceChildren.apply(block, Array.from((showingOrig ? orig : done).cloneNode(true).childNodes));
+      t.textContent = showingOrig ? "原文 · 显示译文" : label + " · 显示原文";
+    });
+    block.after(t);
+  }
+
+  function translateBlock(block) {
+    if (block.dataset.rymzh) return;
+    block.dataset.rymzh = "pending";
+    enqueue(async function () {
+      if (!block.isConnected) return;
+      if (!worthTranslating(block.textContent)) { block.dataset.rymzh = "skip"; return; }
+      var orig = block.cloneNode(true);
+      var groups = collectGroups(block, []).filter(function (g) { return g.length && worthTranslating(groupText(g)); });
+      if (!groups.length) { block.dataset.rymzh = "skip"; return; }
+      block.style.opacity = "0.6";
+      try {
+        var texts = groups.map(groupText);
+        var out = await translateMany(texts, "para");
+        groups.forEach(function (nodes, i) {
+          if (!out[i] || !nodes[0].parentNode) return;
+          var anchors = groupAnchors(nodes);
+          var lead = /^\s/.test(nodes[0].textContent || "") ? " " : "";
+          nodes[0].parentNode.insertBefore(relink(lead + out[i].trim(), anchors), nodes[0]);
+          nodes.forEach(function (n) { if (n.parentNode) n.parentNode.removeChild(n); });
+        });
+        block.dataset.rymzh = "done";
+        addToggle(block, orig, block.cloneNode(true), useLLM ? "AI 翻译" : "机器翻译");
+      } catch (err) {
+        block.replaceChildren.apply(block, Array.from(orig.childNodes));
+        block.dataset.rymzh = "error";
+        console.warn("[RYM 汉化] 正文翻译失败：", err);
+      }
+      block.style.opacity = "";
+    });
+  }
+
+  var io = null;
+  function watchBlocks(root) {
+    if (!io || !root.querySelectorAll) return;
+    var list = root.matches && root.matches(BLOCK_SEL) ? [root] : [];
+    list = list.concat(Array.from(root.querySelectorAll(BLOCK_SEL)));
+    list.forEach(function (b) {
+      if (b.parentElement && b.parentElement.closest(BLOCK_SEL)) return; // 只处理最外层
+      if (!b.dataset.rymzh) io.observe(b);
+    });
+  }
+  function startParagraphs() {
+    if (io) return;
+    // 只翻译滚动到眼前的段落，省时间也省钱
+    io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (en.isIntersecting) { io.unobserve(en.target); translateBlock(en.target); }
+      });
+    }, { rootMargin: "300px" });
+    watchBlocks(document.body);
+  }
+
+  // ============ 歌名后面补中文（中文歌名除外） ============
+  var titleCache = {};
+  function titleText(el) {
+    var o = el.querySelector(".ui_name_locale_original") || el;
+    return o.textContent.replace(/\s+/g, " ").trim();
+  }
+  // 判断歌名语言；返回 null 表示不需要补（中文、纯数字符号等）
+  function titleLang(t) {
+    if (!t || t.length > 150) return null;
+    if (/[぀-ヿ]/.test(t)) return "ja";
+    if (/[가-힯]/.test(t)) return "ko";
+    if (/[㐀-鿿]/.test(t) && !/[A-Za-z]{3,}/.test(t)) return null; // 中文（或只有汉字）
+    if (/[Ѐ-ӿ]/.test(t)) return "ru";
+    if (/[A-Za-zÀ-ɏ]{2,}/.test(t)) return "latin";
+    return null;
+  }
+  var pendingTitles = [], titleTimer = null;
+  function annotateTitle(el) {
+    if (el.dataset.rymzhSub || el.closest(BLOCK_SEL)) return;
+    if (el.matches(".tracklist_title") && el.querySelector("a")) return; // 由里面的链接处理
+    var text = titleText(el);
+    var lang = titleLang(text);
+    if (!lang) return;
+    el.dataset.rymzhSub = "1";
+    pendingTitles.push({ el: el, text: text, lang: lang });
+    clearTimeout(titleTimer);
+    titleTimer = setTimeout(flushTitles, 200);
+  }
+  function putSub(el, zh, text) {
+    zh = (zh || "").trim().replace(/^[「『“"（(]+|[」』”"）)]+$/g, "");
+    if (!zh || zh.toLowerCase() === text.toLowerCase()) return;
+    var sub = document.createElement("span");
+    sub.className = "rymzh-sub notranslate";
+    sub.textContent = "（" + zh + "）";
+    el.after(sub);
+  }
+  function flushTitles() {
+    var items = pendingTitles; pendingTitles = [];
+    if (!items.length) return;
+    enqueue(async function () {
+      // 先用缓存
+      var todo = items.filter(function (it) {
+        var c = titleCache[it.text];
+        if (c !== undefined) { putSub(it.el, c, it.text); return false; }
+        return true;
+      });
+      if (!todo.length) return;
+      var srcs = [];
+      if (!useLLM) {
+        for (var it of todo) {
+          var src = it.lang;
+          if (src === "latin") {
+            var d = null;
+            try { d = await call("detect", it.text); } catch (e) {}
+            src = d || "en";
+          }
+          if (langStatus[src] === undefined) {
+            try { langStatus[src] = await call("availability", null, src); } catch (e) { langStatus[src] = "unsupported"; }
+            if (langStatus[src] === "available") {
+              try { await call("create", null, src); } catch (e) { langStatus[src] = "downloadable"; }
+            }
+          }
+          srcs.push(src);
+        }
+      }
+      var uniq = [], pos = {};
+      todo.forEach(function (it) { if (pos[it.text] === undefined) { pos[it.text] = uniq.length; uniq.push(it.text); } });
+      var out = await translateMany(uniq, "title", useLLM ? null : uniq.map(function (t) { return srcs[todo.findIndex(function (x) { return x.text === t; })]; }));
+      todo.forEach(function (it) {
+        var zh = out[pos[it.text]];
+        if (zh != null) { titleCache[it.text] = zh; putSub(it.el, zh, it.text); }
+        else delete it.el.dataset.rymzhSub;
+      });
+    });
+  }
+  function watchTitles(root) {
+    if (!root.querySelectorAll) return;
+    var list = Array.from(root.querySelectorAll(TITLE_SEL));
+    if (root.matches && root.matches(TITLE_SEL)) list.push(root);
+    list.forEach(annotateTitle);
+  }
+
+  // ============ 启动 ============
+  var started = { p: false, t: false };
+  function startAll() {
+    if (settings.paragraphs && !started.p && (useLLM || langStatus.en === "available")) {
+      started.p = true; startParagraphs();
+    }
+    if (settings.titles && !started.t) {
+      started.t = true; watchTitles(document.body);
+    }
+  }
+  new MutationObserver(function (muts) {
+    muts.forEach(function (m) {
+      m.addedNodes.forEach(function (n) {
+        if (n.nodeType !== 1 || (n.classList && (n.classList.contains("rymzh-sub") || n.classList.contains("rymzh-toggle")))) return;
+        if (started.p) watchBlocks(n);
+        if (started.t) watchTitles(n);
+      });
+    });
+  }).observe(document.documentElement, { childList: true, subtree: true });
+
+  chrome.runtime.onMessage.addListener(function (msg, sender, reply) {
+    if (msg && msg.type === "rymzh-para-status") reply({ status: status, langs: langStatus, llm: useLLM, settings: settings });
+  });
+
+  chrome.storage.sync.get({ enabled: true, paragraphs: true, titles: true }, function (s) {
+    settings = s;
+    chrome.storage.local.get({ profiles: [], activeProfile: "offline" }, async function (l) {
+      if (!s.enabled || (!s.paragraphs && !s.titles)) { status = "off"; return; }
+      addStyle();
+      var prof = l.profiles.find(function (x) { return x.id === l.activeProfile; });
+      useLLM = !!prof;
+      llmLimit = prof ? (prof.concurrency || 1) : 1; // 免费版常限制一次只能一个请求
+      if (useLLM) { status = "llm"; startAll(); return; }
+
+      // 没有 API key：用 Chrome 离线模型
+      var langs = ["en", "ja", "ko"];
+      for (var lg of langs) {
+        try { langStatus[lg] = await call("availability", null, lg); } catch (e) { langStatus[lg] = "unsupported"; }
+        if (langStatus[lg] === "available") {
+          try { await call("create", null, lg); } catch (e) { langStatus[lg] = "downloadable"; }
+        }
+      }
+      status = langStatus.en;
+      startAll();
+      // 页面上有需要翻译的内容、且模型还没下载时，在右下角给一个下载按钮
+      var titles = Array.from(document.querySelectorAll(TITLE_SEL)).map(titleText);
+      fabLangs = Object.keys(langStatus).filter(function (lg) {
+        if (langStatus[lg] !== "downloadable" && langStatus[lg] !== "downloading") return false;
+        if (lg === "en") return (s.paragraphs && !!document.querySelector(BLOCK_SEL)) ||
+          (s.titles && titles.some(function (t) { return titleLang(t) === "latin"; }));
+        return s.titles && titles.some(function (t) { return titleLang(t) === lg; });
+      });
+      if (fabLangs.length) {
+        setButton("点此下载离线翻译模型（" + fabLangs.map(function (lg) { return LANG_NAME[lg]; }).join("、") +
+          "→中文），只需下载一次。想要效果更好：在插件弹窗的“翻译引擎设置”里配置免费的大模型。", false);
+      }
+    });
+  });
+})();

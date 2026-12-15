@@ -1,0 +1,260 @@
+// RYM 简体中文汉化 —— 内容脚本
+(function () {
+  "use strict";
+
+  var DEFAULTS = { enabled: true, genres: true, descriptors: true };
+  var settings = Object.assign({}, DEFAULTS);
+
+  // 永不翻译的区域：用户写的文字、输入框、代码
+  var HARD_SKIP = [
+    "script", "style", "noscript", "textarea", "input", "code", "pre",
+    "[contenteditable]", "[contenteditable=true]",
+    ".rendered_text", ".page_review_feature_body_inner", ".page_review_feature_title",
+    ".comment_body", ".msg_body", ".list_description", ".bio", ".artist_bio",
+    ".header_profile_link", ".ui_name_locale",
+    ".notranslate", "[translate=no]"
+  ].join(",");
+
+  // 指向专辑 / 艺人 / 片单 / 用户 / 厂牌 / 歌曲的链接：链接文字基本都是名字，默认不翻
+  var NAME_LINKS = [
+    "a[href*='/release/']", "a[href*='/artist/']", "a[href*='/list/']",
+    "a[href*='/~']", "a[href*='/label/']", "a[href*='/song/']", "a[href*='/film/']",
+    "a[href*='/concert/']", "a[href*='/venue/']",
+    ".album", ".artist", ".song", ".user", ".release_title", ".album_title",
+    ".tracklist_title", ".page_release_title", ".artist_name_hdr", ".subject"
+  ].join(",");
+
+  // 名字链接里也允许翻译的固定标签（例如艺人页的"Credits"标签页）
+  var LINK_SAFE = {
+    "Credits": 1, "Concerts": 1, "Lists": 1, "Reviews": 1, "Ratings": 1, "Discography": 1,
+    "Show all": 1, "Show all issues": 1, "Show all releases": 1, "More": 1, "More...": 1,
+    "Edit": 1, "Issues": 1, "Songs": 1, "Top songs": 1, "Related Artists": 1,
+    "Appears On": 1, "Appears on": 1, "Edit history": 1, "Comments": 1, "Overview": 1,
+    "Catalog": 1, "Wishlist": 1, "Profile": 1, "Messages": 1, "Friends": 1, "Charts": 1,
+    "Next": 1, "Previous": 1, "Prev": 1, "Write a review": 1, "Add release": 1, "Vote": 1
+  };
+
+  var GENRE_LINK = "a[href*='/genre/'], a.genre";
+  var GENRE_CTX = ".genre, [class*='_genres'], [class*='genres_'], .genre_name, .page_genre_name";
+  var DESC_CTX = "[class*='descriptors'], a[href*='/descriptor/'], .descriptor";
+
+  function lowerMap(src) {
+    var m = {};
+    for (var k in src) if (Object.prototype.hasOwnProperty.call(src, k)) m[k.toLowerCase()] = src[k];
+    return m;
+  }
+  var UI = typeof RYM_UI !== "undefined" ? RYM_UI : {};
+  var UI_L = lowerMap(UI);
+  var GENRES = typeof RYM_GENRES !== "undefined" ? RYM_GENRES : {};
+  var GENRES_L = lowerMap(GENRES);
+  var DESCS_L = lowerMap(typeof RYM_DESCRIPTORS !== "undefined" ? RYM_DESCRIPTORS : {});
+  var PATTERNS = typeof RYM_PATTERNS !== "undefined" ? RYM_PATTERNS : [];
+
+  var LATIN = /[A-Za-z]/;
+  var done = new WeakMap();      // 文本节点 -> 翻译后的值
+  var attrDone = new WeakMap();  // 元素 -> {属性: 翻译后的值}
+  var isGenrePage = /^\/genre\//.test(location.pathname);
+
+  function lookupUI(key) {
+    if (Object.prototype.hasOwnProperty.call(UI, key)) return UI[key];
+    var l = key.toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(UI_L, l)) return UI_L[l];
+    return null;
+  }
+
+  var MODS_L = lowerMap(typeof RYM_GENRE_MODIFIERS !== "undefined" ? RYM_GENRE_MODIFIERS : {});
+  function has(m, k) { return Object.prototype.hasOwnProperty.call(m, k); }
+
+  function lookupGenre(key) {
+    var l = key.toLowerCase();
+    if (has(GENRES_L, l)) return GENRES_L[l];
+    return composeGenre(l);
+  }
+
+  // 词典里没有的复合流派名，按"修饰词 + 已知流派"拼出来，例如
+  // Atmospheric Sludge Metal -> 氛围 + 污泥金属，Hungarian Folk Music -> 匈牙利 + 民间音乐
+  function composeGenre(l) {
+    var m = l.match(/^(.+) revival$/);
+    if (m) { var r = lookupGenre(m[1]); return r ? r + "复兴" : null; }
+    m = l.match(/^(post|neo|proto)-(.+)$/);
+    if (m) {
+      var base = lookupGenre(m[2]);
+      if (base) return { post: "后", neo: "新", proto: "原始" }[m[1]] + base;
+    }
+    var words = l.split(" ");
+    if (words.length < 2) return null;
+    for (var i = 1; i < words.length; i++) {
+      var tail = words.slice(i).join(" ");
+      if (!has(GENRES_L, tail)) continue;
+      var head = words.slice(0, i), parts = [], ok = true;
+      for (var j = 0; j < head.length && ok; j++) {
+        // 两个词的修饰语（如 west african）优先
+        var two = j + 1 < head.length ? head[j] + " " + head[j + 1] : null;
+        if (two && has(MODS_L, two)) { parts.push(MODS_L[two]); j++; }
+        else if (has(MODS_L, head[j])) parts.push(MODS_L[head[j]]);
+        else if (has(GENRES_L, head[j])) parts.push(GENRES_L[head[j]]);
+        else ok = false;
+      }
+      if (ok) return parts.join("") + GENRES_L[tail];
+    }
+    return null;
+  }
+
+  function applyPatterns(key) {
+    var out = key, hit = false;
+    for (var i = 0; i < PATTERNS.length; i++) {
+      var re = PATTERNS[i][0];
+      re.lastIndex = 0;
+      if (re.test(out)) {
+        re.lastIndex = 0;
+        out = out.replace(re, PATTERNS[i][1]);
+        hit = true;
+      }
+    }
+    return hit ? out : null;
+  }
+
+  // 翻译一段已去掉首尾空白的文字；ctx: "ui" | "genre" | "desc" | "link"
+  function translateKey(key, ctx) {
+    if (ctx === "desc") {
+      var parts = key.split(/\s*,\s*/), changed = false;
+      var out = parts.map(function (p) {
+        var l = p.toLowerCase();
+        if (Object.prototype.hasOwnProperty.call(DESCS_L, l)) { changed = true; return DESCS_L[l]; }
+        return p;
+      });
+      if (changed) return out.join("，");
+      return lookupUI(key);
+    }
+    if (ctx === "genre") {
+      var g = lookupGenre(key);
+      if (g) return g;
+      // "Rock, Pop" 这种逗号分隔
+      if (key.indexOf(",") > 0) {
+        var gp = key.split(/\s*,\s*/), gc = false;
+        var go = gp.map(function (p) { var t = lookupGenre(p); if (t) { gc = true; return t; } return p; });
+        if (gc) return go.join("，");
+      }
+    }
+    if (ctx === "link") {
+      return LINK_SAFE[key] ? lookupUI(key) : null;
+    }
+    var t = lookupUI(key);
+    if (t) return t;
+    // 带冒号的标签："Released:" -> "发行日期："
+    var m = key.match(/^(.+?)\s*:$/);
+    if (m) { t = lookupUI(m[1]); if (t) return t + "："; }
+    return applyPatterns(key);
+  }
+
+  function contextOf(el) {
+    if (!el || el.closest(HARD_SKIP)) return null;
+    if (el.closest(GENRE_LINK)) return settings.genres ? "genre" : null;
+    if (el.closest(NAME_LINKS)) return "link";
+    if (el.closest(DESC_CTX)) return settings.descriptors ? "desc" : null;
+    if (el.closest(GENRE_CTX)) return settings.genres ? "genre" : null;
+    if (isGenrePage && el.closest("h1, .ui_breadcrumb")) return settings.genres ? "genre" : null;
+    return "ui";
+  }
+
+  // 处理前后的标点："Electronic," "• 51 releases"
+  function translateWithPunct(key, ctx) {
+    var t = translateKey(key, ctx);
+    if (t != null) return t;
+    var m = key.match(/^([•·|]\s*)?(.+?)(\s*,)?$/);
+    if (m && (m[1] || m[3])) {
+      t = translateKey(m[2], ctx);
+      if (t != null) return (m[1] || "") + t + (m[3] ? "，" : "");
+    }
+    return null;
+  }
+
+  function translateTextNode(node) {
+    var val = node.nodeValue;
+    if (!val || done.get(node) === val) return;
+    var key = val.trim();
+    if (!key || key.length > 800 || !LATIN.test(key)) return;
+    var ctx = contextOf(node.parentElement);
+    if (!ctx) return;
+    var t = translateWithPunct(key.replace(/\s+/g, " "), ctx);
+    if (t == null || t === key) return;
+    var lead = val.match(/^\s*/)[0], trail = val.match(/\s*$/)[0];
+    var nv = lead + t + trail;
+    done.set(node, nv);
+    node.nodeValue = nv;
+  }
+
+  var ATTRS = ["placeholder", "title", "aria-label"];
+  function translateAttrs(el) {
+    if (el.closest(HARD_SKIP + "," + NAME_LINKS) && el.tagName !== "INPUT") return;
+    var rec = attrDone.get(el) || {};
+    var list = ATTRS.slice();
+    if (el.tagName === "INPUT" && /^(submit|button|reset)$/i.test(el.type)) list.push("value");
+    for (var i = 0; i < list.length; i++) {
+      var a = list[i];
+      var v = el.getAttribute(a);
+      if (!v || rec[a] === v || !LATIN.test(v)) continue;
+      var t = translateKey(v.trim(), "ui");
+      if (t && t !== v) { rec[a] = t; el.setAttribute(a, t); }
+    }
+    attrDone.set(el, rec);
+  }
+
+  function walk(root) {
+    if (!root) return;
+    if (root.nodeType === 3) { translateTextNode(root); return; }
+    if (root.nodeType !== 1 && root.nodeType !== 9 && root.nodeType !== 11) return;
+    if (root.nodeType === 1) {
+      if (root.matches(HARD_SKIP) && root.tagName !== "INPUT") return;
+      translateAttrs(root);
+    }
+    var tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    var n;
+    while ((n = tw.nextNode())) {
+      if (n.nodeType === 3) translateTextNode(n);
+      else if (n.hasAttribute && (n.hasAttribute("placeholder") || n.hasAttribute("title") ||
+               n.hasAttribute("aria-label") || n.tagName === "INPUT")) translateAttrs(n);
+    }
+  }
+
+  // ===== 动态内容 =====
+  var pending = new Set(), scheduled = false;
+  function flush() {
+    scheduled = false;
+    var items = Array.from(pending);
+    pending.clear();
+    items.forEach(function (n) { if (n.isConnected) walk(n); });
+  }
+  function queue(n) {
+    pending.add(n);
+    if (!scheduled) { scheduled = true; setTimeout(flush, 30); }
+  }
+  var observer = new MutationObserver(function (muts) {
+    for (var i = 0; i < muts.length; i++) {
+      var m = muts[i];
+      if (m.type === "childList") m.addedNodes.forEach(queue);
+      else if (m.type === "characterData") queue(m.target);
+      else if (m.type === "attributes") queue(m.target);
+    }
+  });
+
+  function start() {
+    walk(document.body);
+    observer.observe(document.body, {
+      childList: true, subtree: true, characterData: true,
+      attributes: true, attributeFilter: ATTRS.concat(["value"])
+    });
+  }
+
+  chrome.storage.onChanged.addListener(function (changes, area) {
+    if (area === "sync" || (area === "local" && (changes.profiles || changes.activeProfile))) location.reload();
+  });
+
+  chrome.storage.sync.get(DEFAULTS, function (s) {
+    settings = Object.assign({}, DEFAULTS, s || {});
+    if (settings.enabled) start();
+  });
+
+  // 供测试使用
+  if (typeof window !== "undefined") window.__rymzhTranslateKey = translateKey;
+})();
