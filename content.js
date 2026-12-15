@@ -12,8 +12,15 @@
     ".rendered_text", ".page_review_feature_body_inner", ".page_review_feature_title",
     ".comment_body", ".msg_body", ".list_description", ".bio", ".artist_bio",
     ".header_profile_link", ".ui_name_locale",
-    ".notranslate", "[translate=no]"
+    ".notranslate", "[translate=no]",
+    // 其他翻译插件（陪读蛙、沉浸式翻译等）插入的译文，不再动它
+    ".read-frog-translated-content-wrapper", "[data-read-frog-translation-only]",
+    ".immersive-translate-target-wrapper"
   ].join(",");
+
+  // 词典翻好的元素加上这个类名，方便陪读蛙等翻译插件用“站点规则”跳过，不再重复翻译
+  var DONE_CLASS = "rymzh-done";
+  var NO_MARK = /^(BODY|HTML|OPTION|SELECT|TITLE|TEXTAREA)$/;
 
   // 指向专辑 / 艺人 / 片单 / 用户 / 厂牌 / 歌曲的链接：链接文字基本都是名字，默认不翻
   var NAME_LINKS = [
@@ -182,6 +189,15 @@
     var nv = lead + t + trail;
     done.set(node, nv);
     node.nodeValue = nv;
+    markDone(node.parentElement);
+  }
+
+  // 只有父元素里已经没有英文（全是中文、数字、标点）时才标记，
+  // 这样翻译插件仍然会翻含有英文的整句；不改动页面结构
+  function markDone(el) {
+    if (!el || NO_MARK.test(el.tagName) || el.classList.contains(DONE_CLASS)) return;
+    if (LATIN.test(el.textContent)) return;
+    el.classList.add(DONE_CLASS);
   }
 
   var ATTRS = ["placeholder", "title", "aria-label"];
