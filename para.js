@@ -312,7 +312,31 @@
   }
 
   // ============ 歌名后面补中文（中文歌名除外） ============
-  var titleCache = {};
+  var titleCache = Object.create(null);
+  // 按 RYM 专辑编号匹配，避免同名作品共用译名。仅用于标题，不参与正文替换。
+  var albumTitles = {
+    "[Album236]": "伦敦呼唤",
+    "[Album182773]": "精调钢琴 81 X 25，纽约晚 6:17:50 至 11:18:59",
+    "[Album17356558]": "1969 年哥本哈根现场",
+    "[Album17285015]": "末日预言者",
+    "[Album16933518]": "猩红",
+    "[Album17207273]": "对未曾经历的时光的怀念",
+    "[Album13394]": "幻象创生新太阳",
+    "[Album151042]": "霜与火：岁时仪式与魔法之歌",
+    "[Album227238]": "耶稣",
+    "[Album13948]": "天使之卵",
+    "[Album17261960]": "十三：金色森林",
+    "[Album1835632]": "正是时候！",
+    "[Album17387042]": "牛眼中一切光皆为金色（献给克莱顿·考恩茨）",
+    "[Album347129]": "今夜跳舞！明日革命！",
+    "[Album17366742]": "回声",
+    "[Album17340107]": "插着导管入眠",
+    "[Album17366166]": "蛇梯棋",
+    "[Album17121031]": "在你影子的阴影里",
+    "[Album17158188]": "足尖旋转",
+    "[Album17265092]": "吞下！",
+    "[Album17162268]": "村庄安魂曲"
+  };
   function titleText(el) {
     var o = el.querySelector(".ui_name_locale_original") || el;
     return o.textContent.replace(/\s+/g, " ").trim();
@@ -330,21 +354,33 @@
   var pendingTitles = [], titleTimer = null;
   function annotateTitle(el) {
     if (el.dataset.rymzhSub || el.closest(BLOCK_SEL)) return;
-    if (el.matches(".tracklist_title") && el.querySelector("a")) return; // 由里面的链接处理
+    if (el.matches(".tracklist_title") && el.querySelector(TITLE_SEL)) return;
+    if (el.closest(".rymzh-sub, .rymzh-bsub, .rymzh-toggle")) return;
     var text = titleText(el);
+    var known = albumTitles[el.getAttribute("title")];
+    if (text && typeof known === "string" && known && !/[㐀-鿿]/.test(text)) {
+      el.dataset.rymzhSub = "1";
+      putSub(el, known, text);
+      return;
+    }
     var lang = titleLang(text);
     if (!lang) return;
     if (typeof RYM_UI !== "undefined" && Object.prototype.hasOwnProperty.call(RYM_UI, text)) return; // 是界面按钮，不是标题
     el.dataset.rymzhSub = "1";
+    if (browserMode) addCopy(el, text);
     pendingTitles.push({ el: el, text: text, lang: lang });
     clearTimeout(titleTimer);
     titleTimer = setTimeout(flushTitles, 200);
   }
   function putSub(el, zh, text) {
-    zh = (zh || "").trim().replace(/^[「『“"（(]+|[」』”"）)]+$/g, "");
-    if (!zh || zh.toLowerCase() === text.toLowerCase()) return;
+    zh = (zh || "").trim().replace(/^[「『“"（(](.*)[」』”"）)]$/, "$1");
+    if (!zh || zh.toLowerCase() === text.toLowerCase() || !el.isConnected) return;
+    var copy = el.nextElementSibling;
+    if (copy && copy.classList.contains("rymzh-sub")) return;
+    if (copy && copy.classList.contains("rymzh-bsub")) copy.remove();
     var sub = document.createElement("span");
     sub.className = "rymzh-sub notranslate";
+    sub.setAttribute("translate", "no");
     sub.textContent = "（" + zh + "）";
     el.after(sub);
   }
@@ -374,17 +410,17 @@
               try { await call("create", null, src); } catch (e) { langStatus[src] = "downloadable"; }
             }
           }
-          if (langStatus[src] === "downloadable" || langStatus[src] === "downloading") offerDownload(src);
+          if (!browserMode && (langStatus[src] === "downloadable" || langStatus[src] === "downloading")) offerDownload(src);
           srcs.push(src);
         }
       }
-      var uniq = [], pos = {};
+      var uniq = [], pos = Object.create(null);
       todo.forEach(function (it) { if (pos[it.text] === undefined) { pos[it.text] = uniq.length; uniq.push(it.text); } });
       var out = await translateMany(uniq, "title", isLLM("intro") ? null : uniq.map(function (t) { return srcs[todo.findIndex(function (x) { return x.text === t; })]; }), "intro");
       todo.forEach(function (it) {
         var zh = out[pos[it.text]];
         if (zh != null) { titleCache[it.text] = zh; putSub(it.el, zh, it.text); }
-        else delete it.el.dataset.rymzhSub;
+        else if (!browserMode) delete it.el.dataset.rymzhSub;
       });
     });
   }
@@ -418,34 +454,33 @@
       el.classList.add("notranslate");
     });
   }
-  // 标题后面放一份可翻译的副本，平时隐藏；Chrome 翻译整页后才显示，效果就是“原文（中文）”
-  function addCopies(root) {
-    if (!settings.titles || !root.querySelectorAll) return;
-    var list = Array.from(root.querySelectorAll(TITLE_SEL));
-    if (root.matches && root.matches(TITLE_SEL)) list.push(root);
-    list.forEach(function (el) {
-      if (el.dataset.rymzhSub || el.closest(BLOCK_SEL)) return;
-      if (el.matches(".tracklist_title") && el.querySelector("a")) return;
-      var text = titleText(el);
-      if (!titleLang(text)) return;
-      if (typeof RYM_UI !== "undefined" && Object.prototype.hasOwnProperty.call(RYM_UI, text)) return;
-      el.dataset.rymzhSub = "1";
-      var copy = document.createElement("span");
-      copy.className = "rymzh-bsub";
-      copy.textContent = text;
-      el.after(copy);
-    });
+  // 没装离线语言包时仍可使用整页翻译。只有副本真正出现中文时才显示。
+  function addCopy(el, text) {
+    var copy = document.createElement("span");
+    copy.className = "rymzh-bsub";
+    copy.setAttribute("aria-hidden", "true");
+    copy.setAttribute("translate", "yes");
+    copy.textContent = text;
+    new MutationObserver(function () {
+      var value = copy.textContent.trim();
+      var visible = value !== text && /[㐀-鿿]/.test(value);
+      copy.classList.toggle("rymzh-show", visible);
+      copy.setAttribute("aria-hidden", String(!visible));
+    }).observe(copy, { childList: true, subtree: true, characterData: true });
+    el.after(copy);
   }
   function startBrowserMode() {
     browserMode = true;
     var st = document.createElement("style");
     st.textContent =
-      ".rymzh-bsub{display:none;opacity:.75;font-size:.9em;margin-left:2px}" +
+      ".rymzh-bsub,.rymzh-sub{opacity:.75;font-size:.9em;margin-left:2px}" +
+      ".rymzh-bsub:not(.rymzh-show){position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden;user-select:none}" +
       ".rymzh-bsub::before{content:'（'}.rymzh-bsub::after{content:'）'}" +
-      "html.translated-ltr .rymzh-bsub,html.translated-rtl .rymzh-bsub{display:inline}";
+      ".rymzh-bsub.rymzh-show{display:inline}";
     document.documentElement.appendChild(st);
     markNames(document.body);
-    addCopies(document.body);
+    // 仅标题复用本机已安装的翻译模型。正文由用户自己的翻译工具处理。
+    if (settings.titles) { started.t = true; watchTitles(document.body); }
   }
 
   // ============ 启动 ============
@@ -463,7 +498,7 @@
     muts.forEach(function (m) {
       m.addedNodes.forEach(function (n) {
         if (n.nodeType !== 1 || (n.classList && (n.classList.contains("rymzh-sub") || n.classList.contains("rymzh-toggle") || n.classList.contains("rymzh-bsub")))) return;
-        if (browserMode) { markNames(n); addCopies(n); return; }
+        if (browserMode) markNames(n);
         if (started.p) watchBlocks(n);
         if (started.t) watchTitles(n);
       });

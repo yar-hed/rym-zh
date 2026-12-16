@@ -159,7 +159,13 @@
     return applyPatterns(key);
   }
 
+  var FEATURE_HEADING = ".page_featured_items_section h4, #page_featured_items_section h4, .page_home_section_featured_content h4";
   function contextOf(el) {
+    // 首页的专题标题有时包在 .rendered_text 内，评论正文仍然跳过。
+    if (el && el.closest(FEATURE_HEADING) && !el.closest(".notranslate,[translate=no]")) {
+      if (el.closest(GENRE_LINK)) return settings.basics ? "genre" : null;
+      return el.closest(NAME_LINKS) ? "link" : "ui";
+    }
     if (!el || el.closest(HARD_SKIP)) return null;
     if (el.closest(GENRE_LINK)) return settings.basics ? "genre" : null;
     if (el.closest(NAME_LINKS)) return "link";
@@ -185,10 +191,27 @@
     var val = node.nodeValue;
     if (!val || done.get(node) === val) return;
     var key = val.trim();
-    if (!key || key.length > 800 || !LATIN.test(key)) return;
+    if (!key || key.length > 800 || (!LATIN.test(key) && key !== "&")) return;
     var ctx = contextOf(node.parentElement);
     if (!ctx) return;
-    var t = translateWithPunct(key.replace(/\s+/g, " "), ctx);
+    var el = node.parentElement;
+    var normalized = key.replace(/\s+/g, " ");
+    var t = translateWithPunct(normalized, ctx);
+    if (ctx === "ui" && el.matches(".timeago")) {
+      var age = key.match(/^(\d+)([smhdwy])$/);
+      if (age) t = age[1] + ({s:" 秒", m:" 分钟", h:" 小时", d:" 天", w:" 周", y:" 年"})[age[2]] + "前";
+    }
+    if (ctx === "ui" && el.closest(FEATURE_HEADING)) {
+      if (key === "RIP") t = "悼念";
+      if (key === "Exploring") t = "探索";
+      if (key === "&") t = "与";
+    }
+    // 保留英文的流派也标为已处理，避免整页翻译把 Drill 等再按字面翻译。
+    if (ctx === "genre" && t && LATIN.test(t) && el.matches(GENRE_LINK) &&
+        el.textContent.trim() === key && lookupGenre(normalized) === t) {
+      el.setAttribute("translate", "no");
+      el.classList.add(DONE_CLASS);
+    }
     if (t == null || t === key) return;
     var lead = val.match(/^\s*/)[0], trail = val.match(/\s*$/)[0];
     var nv = lead + t + trail;
@@ -207,6 +230,9 @@
 
   var ATTRS = ["placeholder", "title", "aria-label"];
   function translateAttrs(el) {
+    if (el.getAttribute("title") === "Your profile page" && el.matches(".header_profile_main")) {
+      el.setAttribute("title", "你的个人主页");
+    }
     if (el.closest(HARD_SKIP + "," + NAME_LINKS) && el.tagName !== "INPUT") return;
     var rec = attrDone.get(el) || {};
     var list = ATTRS.slice();
@@ -255,6 +281,22 @@
   function translateDesc(el) {
     if (el.dataset.rymzhDesc) return;
     var text = normDesc(el.textContent), zh = descLookup(text), prefix = null;
+    // 歌单动态包含片单名、流派和两个外链，按原节点保留名称和链接。
+    if (el.matches(".page_genre_index_news_item_main_body") &&
+        text.includes("based on RYM / Sonemic community favorites")) {
+      var list = el.querySelector("a.list"), genre = el.querySelector("a.genre");
+      var spotify = el.querySelector('a[href*="open.spotify.com/"]');
+      var apple = el.querySelector('a[href*="music.apple.com/"]');
+      if (list && genre && spotify && apple && el.querySelectorAll("a").length === 4) {
+        genre.textContent = lookupGenre(genre.textContent.trim()) || genre.textContent;
+        spotify.textContent = "Spotify";
+        el.replaceChildren(list, "：根据 RYM / Sonemic 社区的喜好精选", genre,
+          "，现可在 ", spotify, " 和 ", apple, " 上收听。");
+        el.dataset.rymzhDesc = "1";
+        el.classList.add(DONE_CLASS);
+        return;
+      }
+    }
     if (!zh) {
       // 新闻栏：“Tokyo Rockers: Short-lived ...”
       var m = text.match(/^(.{1,80}?): (.+)$/);
@@ -268,6 +310,7 @@
       var name = normDesc(a.textContent);
       relinkWord(el, lookupGenre(name) || name, a);
     });
+    if (LATIN.test(el.textContent)) el.setAttribute("translate", "no");
     el.classList.add(DONE_CLASS);
   }
   function translateDescs(root) {

@@ -1,6 +1,22 @@
 // RYM 界面固定文本词典（整段文字完全匹配，不区分大小写的匹配作为后备）
 // 想补充翻译：在这里加一行 "英文原文": "中文"，然后在 chrome://extensions 里点"重新加载"。
 var RYM_UI = {
+  "Uncategorized": "未分类",
+  "Propose new genre": "提议新增流派",
+  "News & Updates": "动态与更新",
+  "New Scene": "新增音乐场景",
+  "New Genre": "新增流派",
+  "New Movement": "新增音乐运动",
+  "Playlist": "歌单",
+  "Open exclusion options": "打开排除选项",
+  "Follow us on Bluesky": "在 Bluesky 上关注我们",
+  "Follow us on Twitter": "在 Twitter 上关注我们",
+  "Follow us on Facebook": "在 Facebook 上关注我们",
+  "Like us on Facebook": "在 Facebook 上为我们点赞",
+  "Follow us on Instagram": "在 Instagram 上关注我们",
+  "Follow us on Spotify": "在 Spotify 上关注我们",
+  "Subscribe to our weekly newsletter": "订阅每周通讯",
+  "RYM is one of the largest music databases and communities online, which you can use in endless ways to discover new music.": "RYM 是全球最大的在线音乐数据库和社区之一，你可以在这里用各种方式发现新音乐。",
   // ===== 顶部导航 / 通用 =====
   "Charts": "排行榜",
   "Chart": "排行榜",
@@ -764,6 +780,7 @@ Object.assign(RYM_UI, {
 
 // 排行榜版本："Weekly: 8 Dec" -> "每周：12月8日"
 RYM_PATTERNS.push(
+  [/^(\d{4})s Album Anniversary$/i, "$1 年代专辑发行纪念"],
   [/^Show ([\d,]+) subgenres?$/i, "展开 $1 个子流派"],
   [/^Hide ([\d,]+) subgenres?$/i, "收起 $1 个子流派"],
   [new RegExp("^(Weekly|Daily|Monthly|Yearly): (\\d{1,2}) " + RYM_MONTH_RE + "$"), function (m, k, d, mo) {
