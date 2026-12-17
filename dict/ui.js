@@ -1244,6 +1244,11 @@ Object.assign(RYM_UI, {
   "Retry": "重试"
 });
 RYM_PATTERNS.push([/^Place in queue: (\d+)$/, "排在第 $1 位"]);
+// 提及页（account/mentions）
+Object.assign(RYM_UI, {
+  "You don't have any mentions yet.": "还没有人提到过你。",
+  "You don’t have any mentions yet.": "还没有人提到过你。"
+});
 (function () {
   var UNIT = { year: "年", month: "个月", week: "周", day: "天", hour: "小时", minute: "分", second: "秒" };
   function dur(s) {
