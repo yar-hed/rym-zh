@@ -416,6 +416,42 @@
     tidyChanged();
   }
 
+  // ===== 浏览器标签页标题 =====
+  var TITLES = typeof RYM_TITLES !== "undefined" ? RYM_TITLES : {};
+  var TITLE_PATTERNS = typeof RYM_TITLE_PATTERNS !== "undefined" ? RYM_TITLE_PATTERNS : [];
+  var lastTitle = null;
+  function titleSeg(seg) {
+    var s = seg.trim(), wrap = s.match(/^\(\((.+)\)\)$/);
+    if (wrap) s = wrap[1];
+    if (has(TITLES, s)) return TITLES[s];
+    for (var i = 0; i < TITLE_PATTERNS.length; i++) {
+      if (TITLE_PATTERNS[i][0].test(s)) return s.replace(TITLE_PATTERNS[i][0], TITLE_PATTERNS[i][1]);
+    }
+    // 专辑页："OK Computer by Radiohead (Album, Alternative Rock): Reviews, Ratings, Credits, Song list"
+    var rel = s.match(/^(.+) \(([^()]+)\): Reviews, Ratings, Credits, Song list$/);
+    if (rel) {
+      var parts = rel[2].split(/\s*,\s*/).map(function (p, i) { return (i === 0 ? lookupUI(p) : lookupGenre(p)) || p; });
+      return rel[1] + "（" + parts.join("，") + "）：评论、评分、制作人员、曲目";
+    }
+    return lookupUI(s) || applyPatterns(s);
+  }
+  function translateTitle() {
+    var t = document.title;
+    if (!t || t === lastTitle) return;
+    var m = t.match(/^(.*?)(\s+[-\u2013]\s+Rate Your Music)$/);
+    if (!m) return;
+    var segs = m[1].split(" - "), out;
+    if (segs.length > 1 && segs[segs.length - 1] === "Music genre") {
+      // 流派页："Tokyo Rockers - Music genre"
+      out = segs.map(function (seg, i) { return i === segs.length - 1 ? titleSeg(seg) : (settings.basics ? lookupGenre(seg) || seg : seg); });
+    } else {
+      out = [titleSeg(m[1]) || m[1]];
+    }
+    var nt = out.join(" - ") + m[2];
+    lastTitle = nt;
+    if (nt !== t) document.title = nt;
+  }
+
   // ===== 动态内容 =====
   var pending = new Set(), scheduled = false;
   function flush() {
@@ -423,6 +459,7 @@
     var items = Array.from(pending);
     pending.clear();
     items.forEach(function (n) { if (n.isConnected) walk(n); });
+    translateTitle();
   }
   function queue(n) {
     pending.add(n);
@@ -439,6 +476,9 @@
 
   function start() {
     walk(document.body);
+    translateTitle();
+    var titleEl = document.querySelector("head > title");
+    if (titleEl) new MutationObserver(translateTitle).observe(titleEl, { childList: true, characterData: true, subtree: true });
     observer.observe(document.body, {
       childList: true, subtree: true, characterData: true,
       attributes: true, attributeFilter: ATTRS.concat(["value"])

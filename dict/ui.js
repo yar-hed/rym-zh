@@ -1266,3 +1266,30 @@ Object.assign(RYM_UI, {
     [/^Number of Posts: ([\d,]+)$/, "发帖数：$1"]
   );
 })();
+
+// ===== 1.1.5 补充：片单列表页 =====
+Object.assign(RYM_UI, {
+  "Reorder Lists": "调整片单顺序",
+  "Make a new list": "新建片单",
+  "public?": "公开？",
+  "Name": "名称"
+});
+RYM_PATTERNS.push([/^(.+)'s lists$/, "$1 的片单"]);
+
+// ===== 浏览器标签页标题（"xxx - Rate Your Music" 里的 xxx）=====
+// 先查这里，再查界面词典和上面的正则；专辑、艺人名不翻
+var RYM_TITLES = {
+  "Welcome!": "欢迎！",
+  "Change Your Password": "修改密码",
+  "Define your rating system": "设置你的评分体系",
+  "Customize your new release page": "新音乐动态设置",
+  "Profile Edit": "编辑个人资料",
+  "Requests/Invitations": "请求/邀请",
+  "Music genre": "音乐流派",
+  "Music Genres": "音乐流派",
+  "Submissions": "我的提交"
+};
+var RYM_TITLE_PATTERNS = [
+  [/^Profile: (.+)$/, "$1 的个人主页"],
+  [/^(.+) Albums: songs, discography, biography, and listening guide$/, "$1：专辑、歌曲、唱片目录、简介和聆听指南"]
+];
