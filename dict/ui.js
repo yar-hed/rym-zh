@@ -1301,5 +1301,15 @@ Object.assign(RYM_UI, {
 });
 RYM_PATTERNS.push(
   [/^(.+)'s films$/, "$1 的电影"],
-  [/^(.+)'s games$/, "$1 的游戏"]
+  [/^(.+)'s games$/, "$1 的游戏"],
+  // 片单页的日期："07 September, 2026"
+  [new RegExp("^(\\d{1,2}) " + RYM_MONTH_RE + ", (\\d{4})$"), function (m, d, mo, y) { return y + "年" + RYM_MONTHS[mo] + "月" + parseInt(d, 10) + "日"; }]
 );
+// 片单首页
+Object.assign(RYM_UI, {
+  "By category": "按分类",
+  "Recently updated": "最近更新",
+  "Search Lists": "搜索片单",
+  "Expand description": "展开说明",
+  "Collapse description": "收起说明"
+});
