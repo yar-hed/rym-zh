@@ -1028,3 +1028,62 @@ var RYM_COUNTRIES = {
   "Wallis And Futuna Islands": "瓦利斯和富图纳", "Yemen": "也门", "Zambia": "赞比亚", "Zimbabwe": "津巴布韦"
 };
 RYM_SCOPED.push(["select[name^='streaming_service_location'], select[name*='country'], select[id*='country']", RYM_COUNTRIES]);
+
+// ===== 1.1.2 补充：推荐页、提交记录页 =====
+Object.assign(RYM_UI, {
+  // 推荐页
+  "Playlists": "播放列表",
+  "Affinities": "偏好分析",
+  "Affinity": "偏好度",
+  "Count": "数量",
+  "Sonemic Recommends": "Sonemic 推荐",
+  "Sonemic Challenge": "Sonemic 挑战",
+  "Music which is highly rated but in styles/genres outside those that you have rated, to help you expand your music taste and step out of your comfort zone.":
+    "评分很高、但风格或流派不在你评过分的范围里的音乐，帮你拓宽口味、走出舒适区。",
+  "You don't yet have any challenge recommendations. Please rate more items first.": "你还没有挑战推荐。请先多评一些条目。",
+  "Connect your Spotify account to create playlists based on recommendations": "连接 Spotify 账号，按推荐结果生成播放列表",
+  "Connect Spotify": "连接 Spotify",
+  "Current settings": "当前设置",
+  "Based only on recent activity": "只根据最近的活动",
+  "Influenced by users followed": "参考你关注的用户",
+  "Influenced by people you follow": "参考你关注的人",
+  "Your recommendations will be influenced by the users you follow.": "推荐结果会参考你关注的用户。",
+  "Favor new music": "偏向新音乐",
+  "See more new music in your recommendations": "推荐里多出现新音乐",
+  "Exclude known artists": "排除已知艺人",
+  "Exclude artists you know": "排除你已知的艺人",
+  "Exclude artists whose music you've already rated": "排除你已经评过分的艺人",
+  "Limit to one recommendation per artist": "每位艺人只推荐一项",
+  "Include all release types": "包含所有发行类型",
+  "By default, only albums, EPs and mixtapes are included": "默认只包含专辑、EP 和混音带",
+  "Year affinity": "年份偏好", "Year affinity:": "年份偏好：",
+  "Genre affinity": "流派偏好", "Genre affinity:": "流派偏好：",
+  "Descriptor affinity": "描述词偏好", "Descriptor affinity:": "描述词偏好：",
+  "Pool size": "候选范围", "Pool size:": "候选范围：",
+  "Edit settings...": "修改设置…",
+  "Reset exclusions": "重置排除项",
+  "Reset settings": "重置设置",
+  "Adjust factor weightings": "调整各项因素的权重",
+  "Fine-tune your recommendations by adjusting the influence of each factor.": "调整每项因素的影响程度，微调推荐结果。",
+  "Share on Whatsapp": "分享到 WhatsApp",
+  "Share on WhatsApp": "分享到 WhatsApp",
+  "Share on Reddit": "分享到 Reddit",
+  "Copy URL of page": "复制本页链接",
+  "URL": "链接",
+  // 提交记录页
+  "People": "人物",
+  "Roles": "职能",
+  "V/A classifiers": "合辑分类",
+  "view roles list": "查看职能列表",
+  "view role list": "查看职能列表",
+  "view genre list": "查看流派列表",
+  "view descriptor list": "查看描述词列表",
+  "view V/A classifier list": "查看合辑分类列表",
+  "Recently approved edits to your collection": "你收藏里最近通过审核的修改",
+  "Report bugs and request features": "报告问题、提功能建议"
+});
+RYM_PATTERNS.push(
+  [/^You don't yet have any recommendations\. Please rate a minimum of (\d+) items and return here for recommendations\.$/,
+    "你还没有推荐。请至少给 $1 个条目评分，再回来查看推荐。"],
+  [/^Your recommendations will only be based on your most recent (\d+) ratings\.$/, "推荐只根据你最近的 $1 个评分。"]
+);

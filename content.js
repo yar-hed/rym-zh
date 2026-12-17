@@ -41,7 +41,8 @@
     "Edit": 1, "Issues": 1, "Songs": 1, "Top songs": 1, "Related Artists": 1,
     "Appears On": 1, "Appears on": 1, "Edit history": 1, "Comments": 1, "Overview": 1,
     "Catalog": 1, "Wishlist": 1, "Profile": 1, "Messages": 1, "Friends": 1, "Charts": 1,
-    "Next": 1, "Previous": 1, "Prev": 1, "Write a review": 1, "Add release": 1, "Vote": 1
+    "Next": 1, "Previous": 1, "Prev": 1, "Write a review": 1, "Add release": 1, "Vote": 1,
+    "Artists": 1, "People": 1
   };
 
   var LINK_SAFE_L = lowerMap(LINK_SAFE);
