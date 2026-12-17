@@ -1293,3 +1293,13 @@ var RYM_TITLE_PATTERNS = [
   [/^Profile: (.+)$/, "$1 的个人主页"],
   [/^(.+) Albums: songs, discography, biography, and listening guide$/, "$1：专辑、歌曲、唱片目录、简介和聆听指南"]
 ];
+
+// ===== 1.1.6 补充：电影、游戏收藏页 =====
+Object.assign(RYM_UI, {
+  "Film title": "电影名",
+  "Game title": "游戏名"
+});
+RYM_PATTERNS.push(
+  [/^(.+)'s films$/, "$1 的电影"],
+  [/^(.+)'s games$/, "$1 的游戏"]
+);
