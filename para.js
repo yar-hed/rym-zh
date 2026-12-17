@@ -450,6 +450,8 @@
     if (root.matches && root.matches(NAME_SEL)) list.push(root);
     list.forEach(function (el) {
       if (el.getAttribute("translate") === "no") return;
+      // “Lists”“Reviews”这类标签链接交给词典翻译，不标“不翻译”
+      if (window.__rymzhIsLinkLabel && window.__rymzhIsLinkLabel(el.textContent.trim())) return;
       el.setAttribute("translate", "no");
       el.classList.add("notranslate");
     });

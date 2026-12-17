@@ -44,6 +44,11 @@
     "Next": 1, "Previous": 1, "Prev": 1, "Write a review": 1, "Add release": 1, "Vote": 1
   };
 
+  var LINK_SAFE_L = lowerMap(LINK_SAFE);
+  function isLinkLabel(t) { return has(LINK_SAFE, t) || has(LINK_SAFE_L, t.toLowerCase()); }
+  // 让 para.js 在“浏览器翻译”模式下不把这些标签链接标成“不翻译”
+  if (typeof window !== "undefined") window.__rymzhIsLinkLabel = isLinkLabel;
+
   var GENRE_LINK = hrefSel(["genre/"]) + ", a.genre";
   var GENRE_CTX = ".genre, [class*='_genres'], [class*='genres_'], .genre_name, .page_genre_name";
   var DESC_CTX = "[class*='descriptors'], a[href*='/descriptor/'], .descriptor";
@@ -59,6 +64,15 @@
   var GENRES_L = lowerMap(GENRES);
   var DESCS_L = lowerMap(typeof RYM_DESCRIPTORS !== "undefined" ? RYM_DESCRIPTORS : {});
   var PATTERNS = typeof RYM_PATTERNS !== "undefined" ? RYM_PATTERNS : [];
+  // 只在特定位置生效的词条：[CSS 选择器, {英文: 中文}]
+  var SCOPED = typeof RYM_SCOPED !== "undefined" ? RYM_SCOPED : [];
+  function scopedLookup(el, key) {
+    for (var i = 0; i < SCOPED.length; i++) {
+      var map = SCOPED[i][1];
+      if (Object.prototype.hasOwnProperty.call(map, key) && el.closest(SCOPED[i][0])) return map[key];
+    }
+    return null;
+  }
 
   var LATIN = /[A-Za-z]/;
   var done = new WeakMap();      // 文本节点 -> 翻译后的值
@@ -149,7 +163,7 @@
       }
     }
     if (ctx === "link") {
-      return LINK_SAFE[key] ? lookupUI(key) : null;
+      return isLinkLabel(key) ? lookupUI(key) : null;
     }
     var t = lookupUI(key);
     if (t) return t;
@@ -196,7 +210,7 @@
     if (!ctx) return;
     var el = node.parentElement;
     var normalized = key.replace(/\s+/g, " ");
-    var t = translateWithPunct(normalized, ctx);
+    var t = (ctx === "ui" && scopedLookup(el, normalized)) || translateWithPunct(normalized, ctx);
     if (ctx === "ui" && el.matches(".timeago")) {
       var age = key.match(/^(\d+)([smhdwy])$/);
       if (age) t = age[1] + ({s:" 秒", m:" 分钟", h:" 小时", d:" 天", w:" 周", y:" 年"})[age[2]] + "前";
@@ -217,7 +231,36 @@
     var nv = lead + t + trail;
     done.set(node, nv);
     node.nodeValue = nv;
+    changedNodes.push(node);
     markDone(node.parentElement);
+  }
+
+  // 译文和相邻的中文之间不留英文排版用的空格：“请考虑 订阅 本站” -> “请考虑订阅本站”
+  // 和英文、数字相邻时保留空格。只改插件自己翻过的文字。
+  var CJK = /[\u3000-\u303f\u3400-\u4dbf\u4e00-\u9fff\uff00-\uffef]/;
+  var BLOCK_TAG = /^(BR|HR|DIV|P|UL|OL|LI|TABLE|TR|TD|TH|SELECT|INPUT|TEXTAREA|BUTTON|IMG|H[1-6]|FORM|FIELDSET|LABEL)$/;
+  var changedNodes = [];
+  function edgeChar(n, last) {
+    if (!n) return null;
+    var t;
+    if (n.nodeType === 3) t = n.nodeValue;
+    else if (n.nodeType === 1 && !BLOCK_TAG.test(n.tagName)) t = n.textContent;
+    else return null;
+    t = t.trim();
+    if (!t) return null;
+    return last ? t.charAt(t.length - 1) : t.charAt(0);
+  }
+  function tidyChanged() {
+    var list = changedNodes; changedNodes = [];
+    list.forEach(function (node) {
+      if (!node.isConnected) return;
+      var v = node.nodeValue, core = v.trim();
+      if (!core || done.get(node) !== v) return;
+      var nv = v;
+      if (/^\s/.test(v) && CJK.test(core.charAt(0)) && CJK.test(edgeChar(node.previousSibling, true) || "")) nv = nv.replace(/^\s+/, "");
+      if (/\s$/.test(v) && CJK.test(core.charAt(core.length - 1)) && CJK.test(edgeChar(node.nextSibling, false) || "")) nv = nv.replace(/\s+$/, "");
+      if (nv !== v) { done.set(node, nv); node.nodeValue = nv; }
+    });
   }
 
   // 只有父元素里已经没有英文（全是中文、数字、标点）时才标记，
@@ -321,7 +364,7 @@
 
   function walk(root) {
     if (!root) return;
-    if (root.nodeType === 3) { translateTextNode(root); return; }
+    if (root.nodeType === 3) { translateTextNode(root); tidyChanged(); return; }
     if (root.nodeType !== 1 && root.nodeType !== 9 && root.nodeType !== 11) return;
     translateDescs(root);
     if (root.nodeType === 1) {
@@ -335,6 +378,7 @@
       else if (n.hasAttribute && (n.hasAttribute("placeholder") || n.hasAttribute("title") ||
                n.hasAttribute("aria-label") || n.tagName === "INPUT")) translateAttrs(n);
     }
+    tidyChanged();
   }
 
   // ===== 动态内容 =====
