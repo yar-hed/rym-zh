@@ -1205,3 +1205,46 @@ RYM_SCOPED.push(
     "Marquesas Time": "马克萨斯群岛时间", "Hawaii Standard Time": "夏威夷标准时间"
   }]
 );
+
+// ===== 1.1.4 补充：个人主页标签页 =====
+Object.assign(RYM_UI, {
+  "Set": "设置",
+  "Mutual followers": "互相关注",
+  // 推荐页（播放列表）
+  "Create Spotify playlists based on your recommendations": "根据推荐结果创建 Spotify 播放列表",
+  "A playlist based on your recommendations": "根据你的推荐结果生成的播放列表",
+  "Create": "创建",
+  "Styles/genres outside your taste to help you expand your music taste and step out of your comfort zone": "你口味之外的风格和流派，帮你拓宽口味、走出舒适区",
+  "Sonemic Listen": "Sonemic 聆听",
+  "A longer playlist that consists of recommendations as well as music you know": "更长的播放列表，既有推荐，也有你熟悉的音乐",
+  // 用户统计页
+  "Membership": "会员信息",
+  "* only visible to you": "* 只有你自己能看到",
+  "Breakdown by rating:": "按评分分布：",
+  "Standard Deviation": "标准差",
+  "Total stars given": "给出的总星数",
+  "Rating by decade:": "按年代的评分：",
+  "Ownership by decade:": "按年代的收藏：",
+  "Ownership by format:": "按介质的收藏：",
+  "Ownership by release type:": "按发行类型的收藏：",
+  "Breakdown by board:": "按版块分布：",
+  "*When you signed up for RYM, we asked you where you heard about the site and you said:": "*注册 RYM 时，我们问过你从哪里知道本站，你的回答是："
+});
+RYM_SCOPED.push(["a[id^='btnftab']", { "favorites": "特别关注", "favorited": "被特别关注" }]);
+(function () {
+  var UNIT = { year: "年", month: "个月", week: "周", day: "天", hour: "小时", minute: "分", second: "秒" };
+  function dur(s) {
+    return s.replace(/(\d+) (year|month|week|day|hour|minute|second)s?,?\s*/g, function (m, n, u) { return n + " " + UNIT[u] + " "; }).trim();
+  }
+  RYM_PATTERNS.push(
+    [/^Statistics for (.+)$/, "$1 的统计"],
+    [/^Number of visits to RYM\*: ([\d,]+)$/, "访问 RYM 的次数*：$1"],
+    [/^Number of visits to (.+)'s RYM page\*: ([\d,]+)$/, "$1 的 RYM 主页被访问次数*：$2"],
+    [/^\. Membership Length: ((?:\d+ (?:year|month|week|day|hour|minute|second)s?,?\s*)+)$/, function (m, d) { return "。注册时长：" + dur(d); }],
+    [/^([\d.]+ )?stars \|$/, function (m, n) { return (n || "") + "星 |"; }],
+    [/^Total Reviews written: ([\d,]+)$/, "写过的评论总数：$1"],
+    [/^Total words written: approx\.\s*([\d,]*)$/, function (m, n) { return "总字数：约 " + n; }],
+    [/^Average review length \(in words\): approx\.\s*([\d,]*)$/, function (m, n) { return "评论平均长度（词数）：约 " + n; }],
+    [/^Number of Posts: ([\d,]+)$/, "发帖数：$1"]
+  );
+})();

@@ -450,6 +450,8 @@
     if (root.matches && root.matches(NAME_SEL)) list.push(root);
     list.forEach(function (el) {
       if (el.getAttribute("translate") === "no") return;
+      // 按钮、页内标签页（个人主页的 "ratings [0]" 等）也不是名字
+      if (window.__rymzhUiLinks && el.matches(window.__rymzhUiLinks)) return;
       // “Lists”“Reviews”这类标签链接交给词典翻译，不标“不翻译”
       if (window.__rymzhIsLinkLabel && window.__rymzhIsLinkLabel(el.textContent.trim())) return;
       el.setAttribute("translate", "no");

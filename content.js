@@ -34,6 +34,14 @@
     ".tracklist_title", ".page_release_title", ".artist_name_hdr", ".subject"
   ].join(",");
 
+  // 虽然指向用户页等，但其实是按钮或页内标签页的链接（如个人主页的 "ratings [0]"、"Set" 按钮），按界面文字翻译
+  var UI_LINKS = "a.btn, a.ui_button, a[href*='#'][onclick]";
+  function nameLink(el) {
+    var nl = el.closest(NAME_LINKS);
+    return !!nl && !nl.matches(UI_LINKS);
+  }
+  if (typeof window !== "undefined") window.__rymzhUiLinks = UI_LINKS;
+
   // 名字链接里也允许翻译的固定标签（例如艺人页的"Credits"标签页）
   var LINK_SAFE = {
     "Credits": 1, "Concerts": 1, "Lists": 1, "Reviews": 1, "Ratings": 1, "Discography": 1,
@@ -185,11 +193,11 @@
     // 首页的专题标题有时包在 .rendered_text 内，评论正文仍然跳过。
     if (el && el.closest(FEATURE_HEADING) && !el.closest(".notranslate,[translate=no]")) {
       if (el.closest(GENRE_LINK)) return settings.basics ? "genre" : null;
-      return el.closest(NAME_LINKS) ? "link" : "ui";
+      return nameLink(el) ? "link" : "ui";
     }
     if (!el || el.closest(HARD_SKIP)) return null;
     if (el.closest(GENRE_LINK)) return settings.basics ? "genre" : null;
-    if (el.closest(NAME_LINKS)) return "link";
+    if (nameLink(el)) return "link";
     if (el.closest(DESC_CTX)) return settings.basics ? "desc" : null;
     if (el.closest(GENRE_CTX)) return settings.basics ? "genre" : null;
     if (isGenrePage && el.closest("h1, .ui_breadcrumb")) return settings.basics ? "genre" : null;
@@ -218,6 +226,14 @@
     var el = node.parentElement;
     var normalized = key.replace(/\s+/g, " ");
     var t = (ctx === "ui" && scopedLookup(el, normalized)) || translateWithPunct(normalized, ctx);
+    if (t == null && ctx === "ui") {
+      // 带计数的标签页："ratings [0]"、"ratings ["（数字在另一个元素里）
+      var br = normalized.match(/^(.+?)\s*(\[\s*(?:[\d,]+\s*\])?)$/);
+      if (br) {
+        var bt = scopedLookup(el, br[1]) || translateWithPunct(br[1], ctx);
+        if (bt != null) t = bt + " " + br[2];
+      }
+    }
     if (ctx === "ui" && el.matches(".timeago")) {
       var age = key.match(/^(\d+)([smhdwy])$/);
       if (age) t = age[1] + ({s:" 秒", m:" 分钟", h:" 小时", d:" 天", w:" 周", y:" 年"})[age[2]] + "前";
