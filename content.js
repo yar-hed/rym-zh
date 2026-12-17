@@ -397,11 +397,33 @@
     root.querySelectorAll(GDESC_SEL).forEach(translateDesc);
   }
 
+  // 评论、片单简介里的剧透块（粉色框 "spoiler: click to read"）在用户文字区里，
+  // 词典平时不碰；这里只改那一行字，不动元素和样式
+  var SPOILER_RE = /^\s*spoiler: click to read\s*$/i;
+  function fixSpoilerText(t) {
+    if (t.nodeType !== 3 || !SPOILER_RE.test(t.nodeValue)) return;
+    var el = t.parentElement;
+    if (!el || !el.closest(".spoiler")) return;
+    var nv = t.nodeValue.replace(/spoiler: click to read/i, "剧透：点击查看");
+    done.set(t, nv); t.nodeValue = nv; markDone(el);
+  }
+  function translateSpoilers(root) {
+    if (root.nodeType === 3) { fixSpoilerText(root); return; }
+    if (!root.querySelectorAll) return;
+    var list = Array.from(root.querySelectorAll(".spoiler"));
+    if (root.nodeType === 1 && root.matches(".spoiler")) list.push(root);
+    list.forEach(function (el) {
+      var tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), t;
+      while ((t = tw.nextNode())) fixSpoilerText(t);
+    });
+  }
+
   function walk(root) {
     if (!root) return;
-    if (root.nodeType === 3) { translateTextNode(root); tidyChanged(); return; }
+    if (root.nodeType === 3) { translateSpoilers(root); translateTextNode(root); tidyChanged(); return; }
     if (root.nodeType !== 1 && root.nodeType !== 9 && root.nodeType !== 11) return;
     translateDescs(root);
+    translateSpoilers(root);
     if (root.nodeType === 1) {
       if (root.matches(HARD_SKIP) && root.tagName !== "INPUT") return;
       translateAttrs(root);
