@@ -1231,6 +1231,19 @@ Object.assign(RYM_UI, {
   "*When you signed up for RYM, we asked you where you heard about the site and you said:": "*注册 RYM 时，我们问过你从哪里知道本站，你的回答是："
 });
 RYM_SCOPED.push(["a[id^='btnftab']", { "favorites": "特别关注", "favorited": "被特别关注" }]);
+// 推荐页：生成 Spotify 播放列表时的状态
+Object.assign(RYM_UI, {
+  "In progress...": "生成中…",
+  "In progress": "生成中",
+  "Queued": "排队中",
+  "Creating playlists...": "正在创建播放列表…",
+  "Your playlists will be linked here and will appear in your Spotify account when completed.": "播放列表生成后，链接会显示在这里，也会出现在你的 Spotify 账号里。",
+  "Open in Spotify": "在 Spotify 中打开",
+  "Completed": "已完成",
+  "Failed": "失败",
+  "Retry": "重试"
+});
+RYM_PATTERNS.push([/^Place in queue: (\d+)$/, "排在第 $1 位"]);
 (function () {
   var UNIT = { year: "年", month: "个月", week: "周", day: "天", hour: "小时", minute: "分", second: "秒" };
   function dur(s) {
