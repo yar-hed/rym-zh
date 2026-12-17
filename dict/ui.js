@@ -890,8 +890,8 @@ Object.assign(RYM_UI, {
   "Default View for music on personal pages": "个人主页上音乐的默认视图",
   "Default View for film on personal pages": "个人主页上电影的默认视图",
   "Default sort order for collection": "收藏的默认排序",
-  "Last name": "按姓",
-  "First name": "按名",
+  "Last name": "姓",
+  "First name": "名",
   "(blank)": "（空白）",
   "Music map display": "音乐地图显示",
   "Allow sticky (bottom of page) ads*": "允许固定广告（页面底部）*",
@@ -1086,4 +1086,122 @@ RYM_PATTERNS.push(
   [/^You don't yet have any recommendations\. Please rate a minimum of (\d+) items and return here for recommendations\.$/,
     "你还没有推荐。请至少给 $1 个条目评分，再回来查看推荐。"],
   [/^Your recommendations will only be based on your most recent (\d+) ratings\.$/, "推荐只根据你最近的 $1 个评分。"]
+);
+
+// ===== 1.1.3 补充：编辑资料、修改密码、评分体系、新音乐动态、请求页 =====
+Object.assign(RYM_UI, {
+  // 编辑资料
+  "Subscribe to change username": "订阅后可修改用户名",
+  "All parts of the profile are optional": "资料里每一项都是选填的",
+  "Birthdate": "生日",
+  "Only your age will be shown to other users": "其他用户只能看到你的年龄",
+  "Gender": "性别",
+  "City": "城市",
+  "State/Province": "州/省",
+  "US/Canada: Enter 2-letter abbrevation!": "美国/加拿大：请填两个字母的缩写！",
+  "US/Canada: Enter 2-letter abbreviation!": "美国/加拿大：请填两个字母的缩写！",
+  "Secondary location": "第二所在地",
+  "Time Zone": "时区",
+  "Contact Info": "联系方式",
+  "E-mail Address": "电子邮箱",
+  "To change the e-mail address associated with this account you must enter your password for confirmation.": "要修改这个账号绑定的邮箱，需要输入密码确认。",
+  "Make my email visible to other members of the site": "让本站其他会员能看到我的邮箱",
+  "Send me an e-mail each time I receive a private message on the site.": "每次收到站内私信时给我发邮件。",
+  "About You": "关于你",
+  "Personal Website": "个人网站",
+  "Enter at least 3 or 4 of your favorite bands/artists, separated with commas:": "填写至少 3、4 个你最喜欢的乐队或艺人，用逗号隔开：",
+  "Check here to link your favorite band list to their pages on RYM (recommended)": "勾选后，把你填的乐队链接到它们在 RYM 上的页面（推荐）",
+  "About yourself/other comments": "自我介绍/其他想说的",
+  "Submit Profile >>": "保存资料 >>",
+  // 修改密码
+  "To change your password, please fill out this form. You will need your old password, which you can have sent to you by clicking":
+    "要修改密码，请填写下面的表单。你需要输入旧密码；忘了的话可以让网站发到你的邮箱，点击",
+  "Old Password": "旧密码",
+  "New password": "新密码",
+  "Type it again": "再输入一次",
+  "Change Password >>": "修改密码 >>",
+  // 评分体系
+  "You can share your personal rating system by explaining what each rating means to you.": "你可以写下每个分数对你意味着什么，分享你自己的评分标准。",
+  "Please note that although you have flexibility to define your rating system, the upper range of ratings should be used for items you like, the bottom range for items you dislike, and the middle for items for neutral items. Therefore, you should not define a rating system such that the ratings fall excessively on the negative end of the scale.":
+    "请注意：评分标准虽然可以自由定义，但高分段应当留给你喜欢的作品，低分段留给不喜欢的，中间留给感觉一般的。所以不要把评分标准定得让分数过多地落在低分一端。",
+  "Save >>": "保存 >>",
+  // 新音乐动态
+  "Here you can manage your preferences that determine which releases will show up in the Upcoming box on your profile page and the \"My New Releases\" tab on the":
+    "在这里设置哪些发行会显示在你个人主页的“即将发行”框里，以及这个页面的“我的新发行”标签里：",
+  "New Music page": "新音乐页",
+  "Include singles in your upcoming": "“即将发行”里包含单曲",
+  "Include music videos in your upcoming": "“即将发行”里包含音乐录像",
+  "Include compilations in your upcoming": "“即将发行”里包含合辑",
+  "Options saved.": "设置已保存。",
+  "Automatically follow artists": "自动关注艺人",
+  "Save options": "保存设置",
+  "Artists you are following": "你关注的艺人",
+  "Here you can review the artists you are currently following, as well as remove any artists you don't wish to follow. To follow an artist, visit their page on RYM and click \"Follow\".":
+    "这里列出你正在关注的艺人，不想再关注的可以移除。要关注某位艺人，打开他们在 RYM 上的页面，点“关注”。",
+  "Expand list": "展开列表",
+  "Labels you are following": "你关注的厂牌",
+  "When you follow labels, they don't yet appear in your upcoming section; this is planned for the future. You will, however, receive a notification when a release is added to the label's page":
+    "关注的厂牌暂时还不会出现在“即将发行”里，以后会加上。不过厂牌页面新增发行时，你会收到通知",
+  "Exclusions": "排除项",
+  "Here you can review genres and artists you've chosen to automatically exclude from the new releases section. To add a new exclusion, click the":
+    "这里列出你设置为在新发行栏目里自动排除的流派和艺人。要添加排除项，请点击新发行页面里每个发行旁边的",
+  "button next to a release on the new releases page.": "按钮。",
+  "You have no exclusions set at the moment.": "你目前没有设置排除项。",
+  // 请求页
+  "Waiting requests": "待处理的请求",
+  "Accepted requests": "已接受的请求"
+});
+RYM_PATTERNS.push(
+  [/^Max\. (\d+) characters$/, "最多 $1 个字符"],
+  [/^Your description will appear on release pages next to the rating\. There is a maximum of (\d+) characters for each description\.$/,
+    "说明会显示在发行页面的评分旁边。每条说明最多 $1 个字符。"],
+  [/^When you rate a release by an artist ([\d.]+) stars or higher, the credited performing artists will be automatically followed\.$/,
+    "给某位艺人的发行打 $1 星或更高时，会自动关注署名的演出艺人。"]
+);
+RYM_SCOPED.push(
+  ["select#musicsort, select[name$='sort']", { "Last name": "按姓", "First name": "按名" }],
+  ["select#month, select[name='month']", {
+    "January": "1 月", "February": "2 月", "March": "3 月", "April": "4 月", "May": "5 月", "June": "6 月",
+    "July": "7 月", "August": "8 月", "September": "9 月", "October": "10 月", "November": "11 月", "December": "12 月"
+  }],
+  ["select#sex, select[name='sex']", { "Male": "男", "Female": "女", "Custom": "自定义" }],
+  ["select[name='tz']", {
+    "New Zealand Daylight-Saving Time": "新西兰夏令时", "New Zealand Standard Time": "新西兰标准时间",
+    "New Zealand Time": "新西兰时间", "Australia Eastern Summer Standard Time": "澳大利亚东部夏季时间",
+    "Central Australia Summer Standard Time": "澳大利亚中部夏季时间",
+    "Central Australia Daylight-Saving Time": "澳大利亚中部夏令时",
+    "South Australian Daylight-Saving Time": "南澳大利亚夏令时",
+    "Australia Eastern Standard Time": "澳大利亚东部标准时间", "East Australian Standard Time": "澳大利亚东部标准时间",
+    "Melbourne, Australia": "澳大利亚墨尔本", "South Australia Standard Time": "南澳大利亚标准时间",
+    "Central Australia Standard Time": "澳大利亚中部标准时间",
+    "Australia Western Summer Standard Time": "澳大利亚西部夏季时间",
+    "Japan Standard Time, Russia zone 8": "日本标准时间、俄罗斯第 8 时区", "Korea Standard Time": "韩国标准时间",
+    "Kwajalein Time": "夸贾林时间", "West Australian Daylight-Saving Time": "澳大利亚西部夏令时",
+    "China Coastal Time": "中国沿海时间", "Almaty Summer Time": "阿拉木图夏令时",
+    "West Australian Standard Time": "澳大利亚西部标准时间", "Christmas (Island) Time": "圣诞岛时间",
+    "Myanmar Time": "缅甸时间", "Almaty Time": "阿拉木图时间", "Mawson (Antarctica) Time": "莫森站（南极洲）时间",
+    "Indian Chagos Time": "查戈斯群岛时间", "Maldives Island Time": "马尔代夫时间", "Kerguelen Time": "凯尔盖朗群岛时间",
+    "Afghanistan Time": "阿富汗时间", "Antananarivo Summer Time": "塔那那利佛夏令时",
+    "Mauritius Island Time": "毛里求斯时间", "Reunion Island Time": "留尼汪时间", "Mahe Island Time": "马埃岛时间",
+    "Iran Time": "伊朗时间", "Antananarivo, Comoro Time": "塔那那利佛、科摩罗时间",
+    "Eastern Europe Daylight-Saving Time": "东欧夏令时", "British Double Summer Time": "英国双重夏令时",
+    "Central European Summer Time": "中欧夏令时", "Central European Daylight-Saving Time": "中欧夏令时",
+    "Eastern European Time, Russia zone 1": "东欧时间、俄罗斯第 1 时区", "Israel Standard Time": "以色列标准时间",
+    "Middle European Summer Time": "中欧夏令时", "Middle Europe Daylight-Saving Time": "中欧夏令时",
+    "British Summer Time": "英国夏令时", "Central European Time": "中欧时间", "Middle European Time": "中欧时间",
+    "Mitteleuropische Zeit": "中欧时间", "Western European Daylight-Saving Time": "西欧夏令时",
+    "Greenwich Mean Time": "格林尼治标准时间", "Universal Time": "世界时", "Universal Coordinated Time": "协调世界时",
+    "Same as UTC": "同 UTC", "Western European Time": "西欧时间", "West Africa Time": "西非时间",
+    "Fernando de Noronha Summer Time": "费尔南多-迪诺罗尼亚夏令时", "Fernando de Noronha Time": "费尔南多-迪诺罗尼亚时间",
+    "Brasilia Summer Time": "巴西利亚夏令时", "Newfoundland Daylight-Saving Time": "纽芬兰夏令时",
+    "Atlantic Daylight-Saving Time": "大西洋夏令时", "Brasilia Time": "巴西利亚时间",
+    "Newfoundland Standard Time": "纽芬兰标准时间", "Atlantic Standard Time (Canada)": "大西洋标准时间（加拿大）",
+    "Atlantic/Porto Acre Summer Time": "阿克里夏令时", "Eastern Daylight-Saving Time": "北美东部夏令时",
+    "Atlantic/Porto Acre Standard Time": "阿克里标准时间", "Central Daylight-Saving Time": "北美中部夏令时",
+    "Eastern Standard Time": "北美东部标准时间", "Central Standard Time": "北美中部标准时间",
+    "Mountain Daylight-Saving Time": "北美山地夏令时", "Mountain Standard Time": "北美山地标准时间",
+    "Pacific Daylight-Saving Time": "北美太平洋夏令时", "Alaska Daylight-Saving Time": "阿拉斯加夏令时",
+    "Pacific Standard Time": "北美太平洋标准时间", "Alaska Standard Time": "阿拉斯加标准时间",
+    "Marquesas Time": "马克萨斯群岛时间", "Hawaii Standard Time": "夏威夷标准时间"
+  }]
 );

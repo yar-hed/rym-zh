@@ -68,9 +68,15 @@
   // 只在特定位置生效的词条：[CSS 选择器, {英文: 中文}]
   var SCOPED = typeof RYM_SCOPED !== "undefined" ? RYM_SCOPED : [];
   function scopedLookup(el, key) {
+    // 末尾带括号的也认，例如时区 "China Coastal Time (GMT +08:00)" -> "中国沿海时间（GMT +08:00）"
+    var paren = key.match(/^(.+?)\s*\(([^()]*)\)$/);
     for (var i = 0; i < SCOPED.length; i++) {
       var map = SCOPED[i][1];
-      if (Object.prototype.hasOwnProperty.call(map, key) && el.closest(SCOPED[i][0])) return map[key];
+      if (Object.prototype.hasOwnProperty.call(map, key)) {
+        if (el.closest(SCOPED[i][0])) return map[key];
+      } else if (paren && Object.prototype.hasOwnProperty.call(map, paren[1]) && el.closest(SCOPED[i][0])) {
+        return map[paren[1]] + "（" + paren[2] + "）";
+      }
     }
     return null;
   }
@@ -261,6 +267,18 @@
       if (/^\s/.test(v) && CJK.test(core.charAt(0)) && CJK.test(edgeChar(node.previousSibling, true) || "")) nv = nv.replace(/^\s+/, "");
       if (/\s$/.test(v) && CJK.test(core.charAt(core.length - 1)) && CJK.test(edgeChar(node.nextSibling, false) || "")) nv = nv.replace(/\s+$/, "");
       if (nv !== v) { done.set(node, nv); node.nodeValue = nv; }
+      // 句子以译好的链接结尾时，后面单独的英文句号改成中文句号："点击这里." -> "点击这里。"
+      if (CJK.test(core.charAt(core.length - 1))) {
+        var n = node;
+        while (n && !n.nextSibling && n.parentNode && n.parentNode.nodeType === 1 && !BLOCK_TAG.test(n.parentNode.tagName)) n = n.parentNode;
+        var nx = n && n.nextSibling;
+        // 跳过已经是中文的行内元素（例如已译好的“这里”链接）
+        while (nx && nx.nodeType === 1 && !BLOCK_TAG.test(nx.tagName) && !LATIN.test(nx.textContent) && CJK.test(edgeChar(nx, true) || "")) nx = nx.nextSibling;
+        if (nx && nx.nodeType === 3 && /^\s*\.(?![.\w])/.test(nx.nodeValue)) {
+          var pv = nx.nodeValue.replace(/^\s*\./, "。");
+          done.set(nx, pv); nx.nodeValue = pv;
+        }
+      }
     });
   }
 
